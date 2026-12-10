@@ -1,0 +1,391 @@
+.communication-page {
+  min-height: 100%;
+  padding: 30px;
+  background: #f6f8fc;
+  color: #172033;
+}
+
+.communication-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.communication-eyebrow {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.communication-header h1 {
+  margin: 8px 0;
+  font-size: 28px;
+}
+
+.communication-header p {
+  margin: 0;
+  color: #7b8495;
+  font-size: 13px;
+}
+
+.communication-compose,
+.communication-send {
+  border: none;
+  background: #315bea;
+  color: white;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.communication-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.communication-stats article {
+  background: white;
+  border: 1px solid #e9edf4;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.communication-stats span {
+  display: block;
+  color: #778196;
+  font-size: 12px;
+}
+
+.communication-stats strong {
+  display: block;
+  font-size: 27px;
+  margin-top: 12px;
+}
+
+.communication-panel {
+  background: white;
+  border: 1px solid #e9edf4;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.communication-toolbar {
+  padding: 18px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.communication-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.communication-tabs button {
+  border: none;
+  background: transparent;
+  color: #718096;
+  padding: 10px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.communication-tabs button.selected {
+  background: #edf2ff;
+  color: #315bea;
+  font-weight: 700;
+}
+
+.communication-tabs button span {
+  margin-left: 7px;
+  font-size: 11px;
+}
+
+.communication-toolbar input {
+  width: 250px;
+  max-width: 100%;
+  padding: 11px 13px;
+  border: 1px solid #dfe4ed;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.communication-email {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 17px 20px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.communication-email.unread {
+  background: #f8faff;
+}
+
+.communication-email-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 14px;
+  align-items: center;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.communication-email-avatar {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  display: grid;
+  place-items: center;
+  background: #edf2ff;
+  color: #315bea;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.communication-email-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.communication-email-details strong {
+  font-size: 13px;
+}
+
+.communication-email-details span {
+  font-size: 13px;
+  color: #354158;
+}
+
+.communication-email-details small {
+  color: #8792a5;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 500px;
+}
+
+.communication-email-actions {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.communication-email-actions small {
+  color: #8490a3;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.communication-email-actions button {
+  border: none;
+  background: #fff0f0;
+  color: #d33b3b;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.communication-empty {
+  text-align: center;
+  padding: 55px 20px;
+}
+
+.communication-empty-icon {
+  font-size: 38px;
+  color: #9aa8c4;
+}
+
+.communication-empty h3 {
+  margin: 12px 0 6px;
+}
+
+.communication-empty p {
+  color: #8490a3;
+  font-size: 13px;
+}
+
+.communication-empty button {
+  margin-top: 12px;
+  border: none;
+  background: #edf2ff;
+  color: #315bea;
+  padding: 10px 15px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.communication-footer {
+  padding: 15px 20px;
+  color: #8490a3;
+  font-size: 12px;
+}
+
+.communication-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow-y: auto;
+}
+
+.communication-modal {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: white;
+  padding: 26px;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+.communication-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.communication-modal-header h2 {
+  margin: 8px 0 0;
+  font-size: 21px;
+}
+
+.communication-modal-header > button {
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: #f0f2f7;
+  border-radius: 8px;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.communication-modal label {
+  display: block;
+  margin: 15px 0 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.communication-modal input,
+.communication-modal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #dfe4ed;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.communication-modal textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.communication-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 20px;
+}
+
+.communication-cancel,
+.communication-draft {
+  border: none;
+  border-radius: 8px;
+  padding: 11px 15px;
+  cursor: pointer;
+}
+
+.communication-cancel {
+  background: #eef1f6;
+  color: #475569;
+}
+
+.communication-draft {
+  background: #edf2ff;
+  color: #315bea;
+}
+
+.communication-view-modal p {
+  color: #475569;
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+.communication-message {
+  margin: 20px 0;
+  padding: 18px;
+  background: #f7f8fc;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1000px) {
+  .communication-stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .communication-page {
+    padding: 18px;
+  }
+
+  .communication-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .communication-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .communication-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .communication-toolbar input {
+    width: 100%;
+  }
+
+  .communication-email {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .communication-email-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

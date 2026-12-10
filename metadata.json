@@ -1,0 +1,8 @@
+{
+  "name": "VirtualEases ERP",
+  "description": "Full-stack business management platform for clients, projects, HR, payroll, finance, and support with role-based access control and Laravel + React architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,407 @@
+.goals-page {
+  min-height: 100vh;
+  padding: 28px;
+  background: #f6f8fc;
+  color: #172033;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.goals-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.goals-eyebrow {
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.goals-header h1 {
+  margin: 8px 0;
+  font-size: 28px;
+}
+
+.goals-header p,
+.goals-panel-heading p {
+  margin: 0;
+  color: #718096;
+  font-size: 13px;
+}
+
+.goals-header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.goals-primary-btn,
+.goals-export-btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.goals-primary-btn {
+  background: #2563eb;
+  color: white;
+}
+
+.goals-primary-btn:hover {
+  background: #1d4ed8;
+}
+
+.goals-export-btn {
+  background: white;
+  color: #334155;
+  border: 1px solid #dfe5ee;
+}
+
+.goals-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.goals-stat-card {
+  background: white;
+  padding: 20px;
+  border: 1px solid #e7ecf3;
+  border-radius: 12px;
+}
+
+.goals-stat-card span {
+  color: #718096;
+  font-size: 13px;
+}
+
+.goals-stat-card h2 {
+  margin: 10px 0 5px;
+  font-size: 27px;
+}
+
+.goals-stat-card small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.goals-panel {
+  background: white;
+  border: 1px solid #e7ecf3;
+  border-radius: 13px;
+  padding: 20px;
+}
+
+.goals-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.goals-panel-heading h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+.goals-toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+
+.goals-toolbar input,
+.goals-toolbar select {
+  padding: 11px 13px;
+  border: 1px solid #dfe5ee;
+  border-radius: 8px;
+  background: white;
+  outline: none;
+  font: inherit;
+  font-size: 12px;
+}
+
+.goals-toolbar input {
+  width: 100%;
+  max-width: 370px;
+}
+
+.goals-toolbar select {
+  min-width: 150px;
+}
+
+.goals-toolbar input:focus,
+.goals-toolbar select:focus,
+.goals-modal input:focus,
+.goals-modal select:focus {
+  border-color: #2563eb;
+}
+
+.goals-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.goals-table {
+  width: 100%;
+  min-width: 950px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.goals-table th {
+  background: #f8fafc;
+  color: #64748b;
+  padding: 13px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.goals-table td {
+  padding: 14px 11px;
+  border-bottom: 1px solid #edf0f5;
+  color: #475569;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.goals-table td strong {
+  display: block;
+  color: #1e293b;
+  font-size: 12px;
+}
+
+.goals-category {
+  display: block;
+  margin-top: 5px;
+  color: #94a3b8;
+  font-size: 10px;
+}
+
+.goals-progress-cell {
+  min-width: 105px;
+}
+
+.goals-progress-label {
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 11px;
+  color: #334155;
+}
+
+.goals-progress-track {
+  height: 6px;
+  width: 85px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #e9eef5;
+}
+
+.goals-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #2563eb;
+}
+
+.goals-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.goals-status.not-started {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.goals-status.in-progress {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.goals-status.completed {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.goals-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.goals-actions button {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 6px 9px;
+  background: white;
+  color: #2563eb;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.goals-actions .goals-delete-btn {
+  color: #dc2626;
+}
+
+.goals-empty {
+  text-align: center;
+  padding: 35px !important;
+  color: #94a3b8 !important;
+}
+
+.goals-results-count {
+  margin-top: 15px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.goals-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow-y: auto;
+}
+
+.goals-modal {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.goals-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.goals-modal-header h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.goals-modal-header p {
+  margin: 0;
+  color: #718096;
+  font-size: 12px;
+}
+
+.goals-close-btn {
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.goals-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.goals-modal label {
+  margin-top: 7px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.goals-modal input,
+.goals-modal select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #dfe5ee;
+  border-radius: 8px;
+  outline: none;
+  font: inherit;
+  font-size: 12px;
+}
+
+.goals-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 13px;
+}
+
+.goals-form-grid > div {
+  min-width: 0;
+}
+
+.goals-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.goals-cancel-btn {
+  padding: 11px 16px;
+  border: 1px solid #dfe5ee;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .goals-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .goals-page {
+    padding: 16px;
+  }
+
+  .goals-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .goals-header h1 {
+    font-size: 23px;
+  }
+
+  .goals-header-actions {
+    flex-wrap: wrap;
+  }
+
+  .goals-toolbar {
+    flex-direction: column;
+  }
+
+  .goals-toolbar input {
+    max-width: none;
+    box-sizing: border-box;
+  }
+
+  .goals-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .goals-modal {
+    padding: 18px;
+  }
+}
