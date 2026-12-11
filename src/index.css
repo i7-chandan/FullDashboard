@@ -22,15 +22,91 @@
   font-variant-numeric: tabular-nums;
 }
 
+.print-only {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm 14mm;
+}
+
 @media print {
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .no-print {
     display: none !important;
   }
-  .print-only-area {
+
+  .print-only {
     display: block !important;
+  }
+
+  .print-only-area,
+  .print-sheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
     border: none !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
+    background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
+  }
+
+  .print-flat {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+    border-radius: 4px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th,
+  td {
+    padding-top: 5px !important;
+    padding-bottom: 5px !important;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
   }
 }

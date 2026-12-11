@@ -13,7 +13,7 @@ export const SalarySlipPage: React.FC = () => {
 
   const [form, setForm] = useState({
     employee_id: '',
-    employee_code: 'VE-EMP-001',
+    employee_code: 'FHS-EMP-001',
     employee_name: '',
     designation: 'Senior Virtual Assistant',
     department: 'Operations',
@@ -164,7 +164,7 @@ export const SalarySlipPage: React.FC = () => {
         <div className="print-only-area rounded-xl border border-slate-200 bg-white p-8 lg:col-span-7">
           <div className="flex items-start justify-between border-b border-slate-200 pb-4">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">{settings.businessName || 'VirtualEases'}</h2>
+              <h2 className="text-xl font-bold text-slate-900">{settings.businessName || 'FHS'}</h2>
               <p className="text-xs text-slate-500">{settings.businessAddress} · {settings.businessEmail}</p>
             </div>
             <div className="text-right">

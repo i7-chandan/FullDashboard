@@ -32,7 +32,7 @@ class EmployeeController extends Controller
         ]);
 
         $validated['email'] = strtolower($validated['email']);
-        $validated['employee_code'] = 'VE-EMP-'.str_pad((string) (Employee::max('id') + 1), 3, '0', STR_PAD_LEFT);
+        $validated['employee_code'] = 'FHS-EMP-'.str_pad((string) (Employee::max('id') + 1), 3, '0', STR_PAD_LEFT);
         $employee = Employee::create($validated);
 
         return response()->json(['success' => true, 'employee' => $employee], 201);

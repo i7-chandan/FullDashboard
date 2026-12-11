@@ -1,7 +1,7 @@
 {
-  "name": "virtualeases/api",
+  "name": "fhs/api",
   "type": "project",
-  "description": "VirtualEases Full-Stack Business Management Laravel 11 API Backend",
+  "description": "FHS Full-Stack Business Management Laravel 11 API Backend",
   "license": "MIT",
   "require": {
     "php": "^8.2",

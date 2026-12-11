@@ -14,17 +14,42 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { user } = useAuth();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadSummary = () => {
+    setLoading(true);
+    setError(null);
     dashboardApi
       .summary()
       .then((res) => setSummary(res.summary))
-      .catch(() => setSummary(null))
+      .catch((err) => {
+        setSummary(null);
+        setError(err instanceof Error ? err.message : 'Unable to load dashboard overview.');
+      })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSummary();
   }, []);
 
   if (loading) {
     return <div className="p-8 text-sm text-slate-500">Loading workspace overview...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-white p-6">
+        <p className="text-sm font-semibold text-red-700">{error}</p>
+        <button
+          type="button"
+          onClick={loadSummary}
+          className="mt-3 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (

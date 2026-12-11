@@ -15,10 +15,12 @@ class AuthController extends Controller
     public function status(): JsonResponse
     {
         $hasAdmin = User::whereHas('role', fn ($q) => $q->where('slug', 'super-admin'))->exists();
+        $requiresPasscode = ! $hasAdmin && trim((string) env('ADMIN_PASSCODE', '')) !== '';
 
         return response()->json([
             'success' => true,
             'needs_setup' => ! $hasAdmin,
+            'requires_passcode' => $requiresPasscode,
         ]);
     }
 
@@ -27,6 +29,14 @@ class AuthController extends Controller
         $hasAdmin = User::whereHas('role', fn ($q) => $q->where('slug', 'super-admin'))->exists();
         if ($hasAdmin) {
             return response()->json(['success' => false, 'message' => 'Initial administrator already exists.'], 409);
+        }
+
+        $configuredPasscode = trim((string) env('ADMIN_PASSCODE', ''));
+        if ($configuredPasscode !== '') {
+            $provided = trim((string) $request->input('admin_passcode', ''));
+            if ($provided === '' || ! hash_equals($configuredPasscode, $provided)) {
+                return response()->json(['success' => false, 'message' => 'Invalid admin setup passcode.'], 403);
+            }
         }
 
         $validated = $request->validate([
@@ -73,7 +83,15 @@ class AuthController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
         ]);
 
-        $defaultRole = Role::where('slug', 'employee')->firstOrFail();
+        $defaultRole = Role::firstOrCreate(
+            ['slug' => 'employee'],
+            [
+                'name' => 'Employee',
+                'description' => 'Virtual assistant and delivery staff workspace',
+                'permissions' => ['Dashboard', 'Employee Portal', 'Tasks', 'Project Kanban', 'Time Tracking', 'Calendar', 'Documents', 'Notifications', 'Communication'],
+                'is_system' => true,
+            ]
+        );
 
         $user = User::create([
             'name' => $validated['name'],

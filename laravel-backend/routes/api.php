@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PayrollController;
 use App\Http\Controllers\Api\PerformanceReviewController;
 use App\Http\Controllers\Api\ProjectController;
+use App\Http\Controllers\Api\ProjectTemplateController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SalarySlipController;
@@ -29,7 +30,7 @@ use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
 // Public health & authentication endpoints
-Route::get('/health', fn () => response()->json(['success' => true, 'service' => 'VirtualEases Laravel API']));
+Route::get('/health', fn () => response()->json(['success' => true, 'service' => 'FHS Laravel API']));
 Route::get('/auth/status', [AuthController::class, 'status']);
 Route::post('/auth/setup-admin', [AuthController::class, 'setupAdmin']);
 Route::post('/auth/login', [AuthController::class, 'login']);
@@ -51,6 +52,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('clients', ClientController::class)->middleware('module:Clients');
     Route::apiResource('leads', LeadController::class)->middleware('module:Leads');
     Route::apiResource('projects', ProjectController::class)->middleware('module:Projects');
+    Route::get('/projects/{project}/milestones', [ProjectController::class, 'milestones'])->middleware('module:Projects');
+    Route::post('/projects/{project}/milestones', [ProjectController::class, 'storeMilestone'])->middleware('module:Projects');
+    Route::put('/milestones/{milestone}', [ProjectController::class, 'updateMilestone'])->middleware('module:Projects');
+    Route::delete('/milestones/{milestone}', [ProjectController::class, 'destroyMilestone'])->middleware('module:Projects');
+
+    Route::post('/project-templates/{projectTemplate}/instantiate', [ProjectTemplateController::class, 'instantiate'])
+        ->middleware('module:Projects');
+    Route::apiResource('project-templates', ProjectTemplateController::class)
+        ->parameters(['project-templates' => 'projectTemplate'])
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->middleware('module:Projects');
+
     Route::apiResource('tasks', TaskController::class)->middleware('module:Tasks');
 
     Route::apiResource('employees', EmployeeController::class)->middleware('module:Employees');

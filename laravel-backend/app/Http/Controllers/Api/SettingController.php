@@ -10,11 +10,11 @@ use Illuminate\Http\Request;
 class SettingController extends Controller
 {
     private const DEFAULTS = [
-        'businessName' => 'VirtualEases',
-        'businessEmail' => 'admin@virtualeases.com',
+        'businessName' => 'FHS',
+        'businessEmail' => 'admin@fhs.com',
         'businessPhone' => '+91 9876543210',
         'businessAddress' => 'Mumbai, India',
-        'website' => 'https://virtualeases.com',
+        'website' => 'https://fhs.com',
         'gstTaxNumber' => '',
         'defaultCurrency' => 'USD',
         'taxRate' => '18',

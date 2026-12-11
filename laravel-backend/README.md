@@ -1,6 +1,6 @@
-# VirtualEases Laravel 11 Backend
+# FHS Laravel 11 Backend
 
-This directory contains the complete Laravel 11 REST API backend with Sanctum token authentication, role-based module access control (`CheckModulePermission`), database migrations covering all 24 VirtualEases ERP tables, Eloquent models, and controllers.
+This directory contains the complete Laravel 11 REST API backend with Sanctum token authentication, role-based module access control (`CheckModulePermission`), database migrations covering all 24 FHS ERP tables, Eloquent models, and controllers.
 
 ## Setup Instructions
 
@@ -17,7 +17,7 @@ Configure your database in `.env` (PostgreSQL, MySQL, or SQLite):
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=virtualeases
+DB_DATABASE=fhs
 DB_USERNAME=root
 DB_PASSWORD=
 ```

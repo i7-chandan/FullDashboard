@@ -12,13 +12,14 @@ class CheckModulePermission
         'Clients' => ['Client Portal', 'Projects', 'Tasks', 'Invoices', 'Payments', 'Time Tracking', 'Calendar', 'Documents', 'Support Tickets', 'Reports'],
         'Projects' => ['Client Portal', 'Tasks', 'Time Tracking', 'Project Kanban', 'Documents', 'Reports'],
         'Tasks' => ['Employee Portal', 'Client Portal', 'Project Kanban', 'Reports'],
-        'Employees' => ['Employee Portal', 'Attendance', 'Performance', 'Payroll', 'Salary Slip Generator', 'Time Tracking', 'Calendar', 'Clients', 'Reports'],
+        'Employees' => ['Employee Portal', 'Attendance', 'Performance', 'Payroll', 'Salary Slip Generator', 'Time Tracking', 'Calendar', 'Clients', 'Projects', 'Reports'],
         'Attendance' => ['Employee Portal', 'Performance', 'Reports'],
         'Invoices' => ['Client Portal', 'Payments', 'Revenue Analytics', 'Profit & Loss', 'Reports'],
         'Payments' => ['Client Portal', 'Revenue Analytics', 'Profit & Loss', 'Reports'],
         'Expenses' => ['Profit & Loss', 'Reports'],
         'Payroll' => ['Employee Portal', 'Profit & Loss', 'Salary Slip Generator', 'Reports'],
         'Documents' => ['Client Portal', 'Employee Portal'],
+        'Roles & Permissions' => ['Users'],
     ];
 
     public function handle(Request $request, Closure $next, string $module): Response
@@ -46,6 +47,10 @@ class CheckModulePermission
         }
 
         if ($module === 'Attendance' && $request->isMethod('POST') && $user->hasModuleAccess('Employee Portal')) {
+            return $next($request);
+        }
+
+        if ($module === 'Tasks' && $request->isMethod('POST') && $user->hasModuleAccess('Project Kanban')) {
             return $next($request);
         }
 

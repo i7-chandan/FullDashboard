@@ -392,6 +392,32 @@ CREATE TABLE IF NOT EXISTS business_settings (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS project_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Operations',
+  description TEXT,
+  default_budget REAL NOT NULL DEFAULT 0,
+  estimated_days INTEGER NOT NULL DEFAULT 14,
+  milestones TEXT NOT NULL DEFAULT '[]',
+  tasks TEXT NOT NULL DEFAULT '[]',
+  is_system INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS project_milestones (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT,
+  due_date TEXT,
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'In Progress', 'Completed')),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
 
 const ALL_MODULES = [
@@ -404,11 +430,11 @@ const ALL_MODULES = [
 ];
 
 const DEFAULT_SETTINGS: Record<string, string> = {
-  businessName: 'VirtualEases',
-  businessEmail: 'admin@virtualeases.com',
+  businessName: 'FHS',
+  businessEmail: 'admin@fhs.com',
   businessPhone: '+91 9876543210',
   businessAddress: 'Mumbai, India',
-  website: 'https://virtualeases.com',
+  website: 'https://fhs.com',
   gstTaxNumber: '',
   defaultCurrency: 'USD',
   taxRate: '18',
@@ -476,6 +502,14 @@ function seedDatabase(): void {
     }
   }
 
+  const settingsCount = (db.prepare('SELECT COUNT(*) as c FROM business_settings').get() as { c: number }).c;
+  if (settingsCount === 0) {
+    const insertSetting = db.prepare('INSERT OR IGNORE INTO business_settings (key, value) VALUES (?, ?)');
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+      insertSetting.run(key, value);
+    }
+  }
+
   const clientCount = (db.prepare('SELECT COUNT(*) as c FROM clients').get() as { c: number }).c;
   if (clientCount === 0) {
     const today = new Date();
@@ -484,64 +518,101 @@ function seedDatabase(): void {
       d.setDate(d.getDate() + days);
       return d.toISOString().slice(0, 10);
     };
+    const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+    const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const prevMonth = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
 
-    const c1 = db
-      .prepare(
-        'INSERT INTO clients (name, company, email, phone, country, service, assistant, currency, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        'Olivia Carter',
-        'Northstar Retail Group',
-        'olivia@northstarretail.example',
-        '+1 415 555 0142',
-        'United States',
-        'Executive Virtual Assistance',
-        'Aarav Mehta',
-        'USD',
-        'Active'
-      ).lastInsertRowid;
-
-    const c2 = db
-      .prepare(
-        'INSERT INTO clients (name, company, email, phone, country, service, assistant, currency, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        'Daniel Mercer',
-        'Meridian FinTech Ltd',
-        'daniel@meridianfintech.example',
-        '+44 20 7946 0812',
-        'United Kingdom',
-        'Bookkeeping & Operations',
-        'Priya Nair',
-        'USD',
-        'Active'
-      ).lastInsertRowid;
-
-    const e1 = db
-      .prepare(
-        'INSERT INTO employees (employee_code, name, email, phone, role, department, employment_type, payment_type, currency, pay_rate, start_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        'VE-EMP-001',
-        'Aarav Mehta',
-        'aarav.mehta@virtualeases.example',
-        '+91 98201 11223',
-        'Senior Virtual Assistant',
-        'Client Operations',
-        'Full-time',
-        'Monthly',
-        'INR',
-        58000,
-        isoOffset(-420),
-        'Active'
-      ).lastInsertRowid;
-
-    db.prepare(
-      'INSERT INTO employees (employee_code, name, email, phone, role, department, employment_type, payment_type, currency, pay_rate, start_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      'VE-EMP-002',
+    const insertClient = db.prepare(
+      'INSERT INTO clients (name, company, email, phone, country, service, assistant, currency, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    const c1 = insertClient.run(
+      'Olivia Carter',
+      'Northstar Retail Group',
+      'olivia@northstarretail.example',
+      '+1 415 555 0142',
+      'United States',
+      'Executive Virtual Assistance',
+      'Aarav Mehta',
+      'USD',
+      'Active'
+    ).lastInsertRowid;
+    const c2 = insertClient.run(
+      'Daniel Mercer',
+      'Meridian FinTech Ltd',
+      'daniel@meridianfintech.example',
+      '+44 20 7946 0812',
+      'United Kingdom',
+      'Bookkeeping & Operations',
       'Priya Nair',
-      'priya.nair@virtualeases.example',
+      'USD',
+      'Active'
+    ).lastInsertRowid;
+    const c3 = insertClient.run(
+      'Ananya Deshmukh',
+      'Kaveri Consumer Brands',
+      'ananya@kaveribrands.example',
+      '+91 98204 77890',
+      'India',
+      'Finance & Payroll Operations',
+      'Priya Nair',
+      'INR',
+      'Active'
+    ).lastInsertRowid;
+    const c4 = insertClient.run(
+      'Callum Reid',
+      'Harborline Logistics',
+      'callum@harborlinelogistics.example',
+      '+44 161 496 0321',
+      'United Kingdom',
+      'Automation & Ops Engineering',
+      'Rohan Kulkarni',
+      'GBP',
+      'Active'
+    ).lastInsertRowid;
+    const c5 = insertClient.run(
+      'Clara Hoffman',
+      'Solstice Design Studio',
+      'clara@solsticedesign.example',
+      '+49 30 901820',
+      'Germany',
+      'Digital Marketing Support',
+      'Liam Brooks',
+      'EUR',
+      'Active'
+    ).lastInsertRowid;
+    const c6 = insertClient.run(
+      'Marcus Vance',
+      'Vanguard Health Partners',
+      'marcus@vanguardhealth.example',
+      '+1 312 555 0184',
+      'United States',
+      'Dedicated Support Desk',
+      'Maya Lin',
+      'USD',
+      'Inactive'
+    ).lastInsertRowid;
+
+    const insertEmployee = db.prepare(
+      'INSERT INTO employees (employee_code, name, email, phone, role, department, employment_type, payment_type, currency, pay_rate, start_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    const e1 = insertEmployee.run(
+      'FHS-EMP-001',
+      'Aarav Mehta',
+      'aarav.mehta@fhs.example',
+      '+91 98201 11223',
+      'Senior Operations Specialist',
+      'Client Operations',
+      'Full-time',
+      'Monthly',
+      'INR',
+      58000,
+      isoOffset(-420),
+      'Active'
+    ).lastInsertRowid;
+    const e2 = insertEmployee.run(
+      'FHS-EMP-002',
+      'Priya Nair',
+      'priya.nair@fhs.example',
       '+91 98201 44556',
       'Financial Operations Specialist',
       'Finance',
@@ -551,167 +622,452 @@ function seedDatabase(): void {
       64000,
       isoOffset(-270),
       'Active'
+    ).lastInsertRowid;
+    const e3 = insertEmployee.run(
+      'FHS-EMP-003',
+      'Rohan Kulkarni',
+      'rohan.kulkarni@fhs.example',
+      '+91 98201 77889',
+      'Workflow Automation Engineer',
+      'Engineering',
+      'Full-time',
+      'Monthly',
+      'INR',
+      78000,
+      isoOffset(-195),
+      'Active'
+    ).lastInsertRowid;
+    const e4 = insertEmployee.run(
+      'FHS-EMP-004',
+      'Maya Lin',
+      'maya.lin@fhs.example',
+      '+1 415 555 0176',
+      'Account Delivery Manager',
+      'Client Operations',
+      'Full-time',
+      'Monthly',
+      'USD',
+      3200,
+      isoOffset(-310),
+      'Active'
+    ).lastInsertRowid;
+    const e5 = insertEmployee.run(
+      'FHS-EMP-005',
+      'Liam Brooks',
+      'liam.brooks@fhs.example',
+      '+1 646 555 0163',
+      'Growth Marketing Specialist',
+      'Marketing',
+      'Contract',
+      'Hourly',
+      'USD',
+      28,
+      isoOffset(-110),
+      'Active'
+    ).lastInsertRowid;
+    insertEmployee.run(
+      'FHS-EMP-006',
+      'Sneha Iyer',
+      'sneha.iyer@fhs.example',
+      '+91 98201 99001',
+      'HR & People Coordinator',
+      'HR & Admin',
+      'Part-time',
+      'Monthly',
+      'INR',
+      42000,
+      isoOffset(-510),
+      'Inactive'
     );
 
-    const p1 = db
-      .prepare(
-        'INSERT INTO projects (client_id, name, client, description, start_date, deadline, progress, status, budget) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        c1,
-        'Q4 Executive Inbox & Calendar Management',
-        'Northstar Retail Group',
-        'Executive calendar optimization and investor coordination.',
-        isoOffset(-25),
-        isoOffset(20),
-        68,
-        'In Progress',
-        3600
-      ).lastInsertRowid;
+    const insertLead = db.prepare(
+      'INSERT INTO leads (name, company, email, phone, country, source, status, value) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertLead.run('Hannah Kim', 'Cobalt Health', 'hannah@cobalthealth.example', '+1 646 555 0198', 'United States', 'LinkedIn', 'Proposal', 4200);
+    insertLead.run('Vikram Rao', 'Deccan Solar Systems', 'vikram@deccansolar.example', '+91 98450 22314', 'India', 'Referral', 'Qualified', 5500);
+    insertLead.run('Sophie Laurent', 'Atelier Nordique', 'sophie@ateliernordique.example', '+33 1 42 68 53 00', 'France', 'Website', 'New', 2900);
+    insertLead.run('Ethan Brooks', 'Peakline SaaS Inc', 'ethan@peaklinesaas.example', '+1 512 555 0129', 'United States', 'Outbound Email', 'Contacted', 6800);
+    insertLead.run('Nadia Al-Mansoor', 'Crescent Ventures', 'nadia@crescentventures.example', '+971 50 555 0192', 'UAE', 'Partner Network', 'Won', 9200);
+    insertLead.run('George Holloway', 'Thames Print House', 'george@thamesprint.example', '+44 20 7946 0554', 'United Kingdom', 'Website', 'Lost', 2100);
 
-    db.prepare(
+    const insertProject = db.prepare(
       'INSERT INTO projects (client_id, name, client, description, start_date, deadline, progress, status, budget) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
+    );
+    const p1 = insertProject.run(
+      c1,
+      'Executive Inbox & Calendar Management',
+      'Northstar Retail Group',
+      'Executive calendar optimization, travel coordination, and weekly investor briefings.',
+      isoOffset(-25),
+      isoOffset(20),
+      72,
+      'In Progress',
+      3600
+    ).lastInsertRowid;
+    const p2 = insertProject.run(
       c2,
       'Monthly AP/AR Reconciliation Suite',
       'Meridian FinTech Ltd',
-      'Automated monthly invoicing and ledger reconciliation.',
+      'Automated monthly invoicing, vendor bill processing, and multi-entity ledger close.',
       isoOffset(-18),
       isoOffset(12),
-      45,
+      55,
       'In Progress',
       2800
-    );
-
-    db.prepare(
-      'INSERT INTO tasks (project_id, client_id, title, description, client, assigned_to, priority, status, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      p1,
-      c1,
-      'Finalize weekly executive briefing deck',
-      'Compile Q4 metrics and investor meeting notes.',
-      'Northstar Retail Group',
-      'Aarav Mehta',
-      'High',
+    ).lastInsertRowid;
+    const p3 = insertProject.run(
+      c3,
+      'India GST & Payroll Compliance Revamp',
+      'Kaveri Consumer Brands',
+      'End-to-end GST filing checklist, vendor TDS verification, and monthly payroll runbook.',
+      isoOffset(-32),
+      isoOffset(8),
+      84,
       'In Progress',
-      isoOffset(3)
-    );
-
-    db.prepare(
-      'INSERT INTO leads (name, company, email, phone, country, source, status, value) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      'Hannah Kim',
-      'Cobalt Health',
-      'hannah@cobalthealth.example',
-      '+1 646 555 0198',
-      'United States',
-      'LinkedIn',
-      'Proposal',
-      4200
-    );
-
-    db.prepare(
-      'INSERT INTO attendances (employee_id, date, status, check_in, check_out, notes) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(e1, isoOffset(0), 'Present', '09:30', '18:15', 'On schedule');
-
-    db.prepare(
-      'INSERT INTO time_entries (employee, client, project, date, start_time, end_time, hours, billable, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      'Aarav Mehta',
-      'Northstar Retail Group',
-      'Q4 Executive Inbox & Calendar Management',
-      isoOffset(0),
-      '09:30',
-      '13:00',
-      3.5,
-      1,
-      'Executive inbox triage and board pack prep'
-    );
-
-    db.prepare(
-      'INSERT INTO calendar_events (title, type, date, time, end_time, client, employee, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      'Weekly Operations Sync',
-      'Meeting',
-      isoOffset(1),
-      '10:00',
-      '10:45',
-      'Northstar Retail Group',
-      'Aarav Mehta',
-      'Review deliverables and upcoming travel'
-    );
-
-    db.prepare(
-      'INSERT INTO invoices (invoice_number, client_id, client, email, date, due_date, currency, service, quantity, rate, tax, total, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      'INV-1001',
-      c1,
-      'Northstar Retail Group',
-      'olivia@northstarretail.example',
-      isoOffset(-10),
-      isoOffset(5),
-      'USD',
-      'Executive Virtual Assistance Retainer',
-      1,
-      3600,
-      0,
-      3600,
-      'Paid'
-    );
-
-    db.prepare(
-      'INSERT INTO payments (transaction_id, client_id, client, invoice_number, date, amount, currency, method, status, reference) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      'TXN-1001',
-      c1,
-      'Northstar Retail Group',
-      'INV-1001',
-      isoOffset(-8),
-      3600,
-      'USD',
-      'Stripe',
+      185000
+    ).lastInsertRowid;
+    const p4 = insertProject.run(
+      c4,
+      'Shipment SLA Tracking & CRM Sync',
+      'Harborline Logistics',
+      'Connect carrier webhook updates to internal support tickets and weekly SLA scorecards.',
+      isoOffset(-5),
+      isoOffset(35),
+      18,
+      'Planning',
+      5400
+    ).lastInsertRowid;
+    const p5 = insertProject.run(
+      c5,
+      'Product Launch Content & Paid Funnel',
+      'Solstice Design Studio',
+      'Landing page QA, lifecycle email campaign schedule, and weekly attribution reporting.',
+      isoOffset(-60),
+      isoOffset(-4),
+      100,
       'Completed',
-      'ch_virtualeases_1001'
-    );
+      4100
+    ).lastInsertRowid;
+    const p6 = insertProject.run(
+      c6,
+      'Patient Helpdesk Queue Migration',
+      'Vanguard Health Partners',
+      'Knowledge base restructuring and legacy ticket import paused pending client compliance sign-off.',
+      isoOffset(-40),
+      isoOffset(28),
+      35,
+      'On Hold',
+      3200
+    ).lastInsertRowid;
 
-    db.prepare(
+    const insertMilestone = db.prepare(
+      'INSERT INTO project_milestones (project_id, title, description, due_date, status, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insertMilestone.run(p1, 'Inbox Rules & Delegation Live', 'Filters, priority labels, and shared delegate routing verified.', isoOffset(-15), 'Completed', 1);
+    insertMilestone.run(p1, 'Executive Travel Playbook', 'Preferred carriers, timezone holds, and approval workflows documented.', isoOffset(-2), 'Completed', 2);
+    insertMilestone.run(p1, 'Board Meeting Brief Sign-Off', 'Final leadership deck and scheduling matrix delivered.', isoOffset(16), 'In Progress', 3);
+    insertMilestone.run(p2, 'Bank Feed & Chart Mapping', 'Aligned all operating bank feeds with updated ledger codes.', isoOffset(-8), 'Completed', 1);
+    insertMilestone.run(p2, 'AR Aging Reconciliation', 'Cleared open customer receipts and flagged overdue invoices.', isoOffset(4), 'In Progress', 2);
+    insertMilestone.run(p2, 'Controller Close Packet', 'Export monthly trial balance and variance summary.', isoOffset(12), 'Pending', 3);
+    insertMilestone.run(p3, 'Vendor GSTIN Verification', 'Validated active tax registration across 48 suppliers.', isoOffset(-12), 'Completed', 1);
+    insertMilestone.run(p3, 'Payroll Dry-Run Approval', 'Parallel run reviewed with zero statutory mismatches.', isoOffset(6), 'In Progress', 2);
+    insertMilestone.run(p4, 'API & Webhook Discovery', 'Documented carrier payload schemas and retry limits.', isoOffset(5), 'In Progress', 1);
+    insertMilestone.run(p4, 'Staging Dashboard UAT', 'Client operations team acceptance testing.', isoOffset(26), 'Pending', 2);
+    insertMilestone.run(p5, 'Launch Campaign Assets Live', 'Email sequences, landing pages, and ad UTMs deployed.', isoOffset(-14), 'Completed', 1);
+    insertMilestone.run(p6, 'HIPAA Review Hold', 'Awaiting updated client security addendum before resuming.', isoOffset(18), 'Pending', 1);
+
+    const insertTask = db.prepare(
+      'INSERT INTO tasks (project_id, client_id, title, description, client, assigned_to, priority, status, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertTask.run(p1, c1, 'Finalize weekly executive briefing deck', 'Compile weekly revenue KPIs, hiring updates, and investor meeting notes.', 'Northstar Retail Group', 'Aarav Mehta', 'High', 'In Progress', isoOffset(2));
+    insertTask.run(p1, c1, 'Confirm London board trip hotel transfers', 'Coordinate airport pickup times and buffer blocks across GMT.', 'Northstar Retail Group', 'Aarav Mehta', 'Urgent', 'To Do', isoOffset(-1));
+    insertTask.run(p1, c1, 'Audit VIP inbox routing filters', 'Ensure partner escalations bypass standard newsletter buckets.', 'Northstar Retail Group', 'Maya Lin', 'Medium', 'Completed', isoOffset(-5));
+    insertTask.run(p2, c2, 'Reconcile Stripe payout batch #408', 'Match gateway fees and FX adjustments against UK bank ledger.', 'Meridian FinTech Ltd', 'Priya Nair', 'High', 'In Progress', isoOffset(1));
+    insertTask.run(p2, c2, 'Follow up on 3 missing vendor W-8BEN forms', 'Send reminder emails to overseas design contractors before close.', 'Meridian FinTech Ltd', 'Priya Nair', 'Medium', 'Review', isoOffset(4));
+    insertTask.run(p2, c2, 'Draft monthly AP cash-outflow forecast', 'Summarize scheduled recurring bills for the next 30 days.', 'Meridian FinTech Ltd', 'Priya Nair', 'Low', 'To Do', isoOffset(7));
+    insertTask.run(p3, c3, 'Prepare monthly GSTR-3B working sheet', 'Cross-check input tax credit against supplier portal export.', 'Kaveri Consumer Brands', 'Priya Nair', 'Urgent', 'Review', isoOffset(-3));
+    insertTask.run(p3, c3, 'Upload revised PF & ESIC challan archive', 'Store signed payment receipts in the shared compliance folder.', 'Kaveri Consumer Brands', 'Aarav Mehta', 'Medium', 'Completed', isoOffset(-6));
+    insertTask.run(p4, c4, 'Map carrier delay status codes to Slack alerts', 'Trigger priority alerts whenever transit exceeds 48-hour SLA.', 'Harborline Logistics', 'Rohan Kulkarni', 'High', 'In Progress', isoOffset(6));
+    insertTask.run(p4, c4, 'Build staging webhook retry handler', 'Implement exponential backoff and dead-letter logging.', 'Harborline Logistics', 'Rohan Kulkarni', 'Medium', 'To Do', isoOffset(11));
+    insertTask.run(p5, c5, 'Deliver post-launch attribution summary', 'Compare paid social, search, and newsletter conversion rates.', 'Solstice Design Studio', 'Liam Brooks', 'Low', 'Completed', isoOffset(-4));
+    insertTask.run(p6, c6, 'Archive legacy ticket tag taxonomy', 'Document 22 existing support categories prior to import freeze.', 'Vanguard Health Partners', 'Maya Lin', 'Low', 'Completed', isoOffset(-14));
+
+    const insertAttendance = db.prepare(
+      'INSERT INTO attendances (employee_id, date, status, check_in, check_out, notes) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insertAttendance.run(e1, isoOffset(0), 'Present', '09:15', '18:05', 'On schedule');
+    insertAttendance.run(e2, isoOffset(0), 'Present', '09:30', '18:20', 'Month-end close window');
+    insertAttendance.run(e3, isoOffset(0), 'Present', '10:00', '18:45', 'Webhook staging sprint');
+    insertAttendance.run(e4, isoOffset(0), 'Present', '08:55', '17:30', 'Client check-in calls');
+    insertAttendance.run(e5, isoOffset(0), 'Half Day', '09:30', '13:30', 'Scheduled half-day contract block');
+    insertAttendance.run(e1, isoOffset(-1), 'Present', '09:20', '18:10', 'On schedule');
+    insertAttendance.run(e2, isoOffset(-1), 'Present', '09:25', '18:30', 'Completed AR review');
+    insertAttendance.run(e3, isoOffset(-1), 'Present', '09:50', '18:40', 'On schedule');
+    insertAttendance.run(e4, isoOffset(-1), 'Present', '09:00', '17:45', 'Executive status reviews');
+    insertAttendance.run(e5, isoOffset(-1), 'Absent', null, null, 'Non-working contractor day');
+    insertAttendance.run(e1, isoOffset(-2), 'Present', '09:10', '18:00', 'On schedule');
+    insertAttendance.run(e2, isoOffset(-2), 'Half Day', '09:30', '13:45', 'Personal appointment');
+    insertAttendance.run(e3, isoOffset(-2), 'Present', '10:05', '18:55', 'Architecture review');
+    insertAttendance.run(e4, isoOffset(-2), 'Present', '08:50', '17:25', 'On schedule');
+
+    const insertLeave = db.prepare(
+      'INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, reason, status) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insertLeave.run(e1, 'Annual Leave', isoOffset(9), isoOffset(11), 'Family trip out of town; handoff checklist ready.', 'Pending');
+    insertLeave.run(e2, 'Sick Leave', isoOffset(-12), isoOffset(-11), 'Seasonal fever recovery.', 'Approved');
+    insertLeave.run(e3, 'Casual Leave', isoOffset(16), isoOffset(16), 'Personal banking errands.', 'Approved');
+    insertLeave.run(e4, 'Annual Leave', isoOffset(1), isoOffset(3), 'Short notice request overlapping quarterly board week.', 'Rejected');
+
+    const insertReview = db.prepare(
+      'INSERT INTO performance_reviews (employee_id, review_date, period, productivity, quality, attendance, communication, goals, feedback, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertReview.run(e1, isoOffset(-7), 'Quarterly', 92, 95, 96, 94, 'Train 1 junior coordinator on executive briefing SOPs.', 'Consistently anticipates client priorities and maintains spotless response SLAs.', 'Completed');
+    insertReview.run(e2, isoOffset(-5), 'Quarterly', 94, 97, 92, 90, 'Cut monthly close turnaround from 5 business days to 3.', 'Zero audit discrepancies across both USD and INR client ledgers.', 'Completed');
+    insertReview.run(e3, isoOffset(-2), 'Monthly', 89, 91, 95, 88, 'Deliver Harborline SLA webhook pipeline into staging.', 'Strong systems thinking and clean documentation for handovers.', 'In Progress');
+    insertReview.run(e4, isoOffset(-10), 'Quarterly', 91, 90, 98, 96, 'Increase retainer expansion revenue by 15% this quarter.', 'Excellent stakeholder presence and proactive risk management.', 'Completed');
+
+    const insertTime = db.prepare(
+      'INSERT INTO time_entries (employee, client, project, date, start_time, end_time, hours, billable, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertTime.run('Aarav Mehta', 'Northstar Retail Group', 'Executive Inbox & Calendar Management', isoOffset(0), '09:30', '13:00', 3.5, 1, 'Executive inbox triage and board pack prep');
+    insertTime.run('Aarav Mehta', 'Kaveri Consumer Brands', 'India GST & Payroll Compliance Revamp', isoOffset(-1), '14:00', '17:00', 3.0, 1, 'Archived signed PF and ESIC receipts');
+    insertTime.run('Priya Nair', 'Meridian FinTech Ltd', 'Monthly AP/AR Reconciliation Suite', isoOffset(0), '09:45', '14:15', 4.5, 1, 'Stripe payout batch #408 ledger reconciliation');
+    insertTime.run('Priya Nair', 'Kaveri Consumer Brands', 'India GST & Payroll Compliance Revamp', isoOffset(-1), '10:00', '15:30', 5.5, 1, 'GSTR-3B working paper and vendor TDS audit');
+    insertTime.run('Rohan Kulkarni', 'Harborline Logistics', 'Shipment SLA Tracking & CRM Sync', isoOffset(0), '10:30', '16:30', 6.0, 1, 'Carrier delay status mapping and alert testing');
+    insertTime.run('Maya Lin', 'Northstar Retail Group', 'Executive Inbox & Calendar Management', isoOffset(-1), '09:15', '11:45', 2.5, 1, 'Weekly account health review and QA');
+    insertTime.run('Liam Brooks', 'Solstice Design Studio', 'Product Launch Content & Paid Funnel', isoOffset(-4), '10:00', '14:00', 4.0, 1, 'Post-launch attribution report deck');
+    insertTime.run('Rohan Kulkarni', 'FHS Internal', 'Internal Operations', isoOffset(-2), '16:00', '18:00', 2.0, 0, 'Team security tooling and backup script checks');
+
+    const insertEvent = db.prepare(
+      'INSERT INTO calendar_events (title, type, date, time, end_time, client, employee, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertEvent.run('Weekly Operations Sync', 'Meeting', isoOffset(1), '10:00', '10:45', 'Northstar Retail Group', 'Aarav Mehta', 'Review deliverables and upcoming London travel');
+    insertEvent.run('AP/AR Month-End Close Call', 'Meeting', isoOffset(2), '14:30', '15:15', 'Meridian FinTech Ltd', 'Priya Nair', 'Sign off on aging balances and payout reconciliation');
+    insertEvent.run('GSTR-3B Filing Deadline', 'Task Deadline', isoOffset(4), '17:00', '18:00', 'Kaveri Consumer Brands', 'Priya Nair', 'Final tax filing submission window');
+    insertEvent.run('Cobalt Health Proposal Walkthrough', 'Appointment', isoOffset(3), '11:30', '12:15', 'Cobalt Health', 'Maya Lin', 'Walk Hannah Kim through retainer scope and SLA tiers');
+    insertEvent.run('Carrier Webhook Architecture Review', 'Meeting', isoOffset(5), '15:00', '16:00', 'Harborline Logistics', 'Rohan Kulkarni', 'Validate staging credentials and retry alerts');
+    insertEvent.run('FHS All-Hands Team Standup', 'Employee Schedule', isoOffset(7), '09:30', '10:15', 'FHS Internal', 'Maya Lin', 'Monthly KPI showcase and new project kickoff overview');
+
+    const insertInvoice = db.prepare(
+      'INSERT INTO invoices (invoice_number, client_id, client, email, date, due_date, currency, service, quantity, rate, tax, total, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertInvoice.run('INV-1001', c1, 'Northstar Retail Group', 'olivia@northstarretail.example', isoOffset(-14), isoOffset(1), 'USD', 'Executive Virtual Assistance Retainer', 1, 3600, 0, 3600, 'Paid', 'Paid ahead of due date via Stripe');
+    insertInvoice.run('INV-1002', c2, 'Meridian FinTech Ltd', 'daniel@meridianfintech.example', isoOffset(-11), isoOffset(4), 'USD', 'Monthly AP/AR Reconciliation Retainer', 1, 2800, 0, 2800, 'Paid', 'Bank wire settled');
+    insertInvoice.run('INV-1003', c5, 'Solstice Design Studio', 'clara@solsticedesign.example', isoOffset(-24), isoOffset(-9), 'USD', 'Product Launch Content & Funnel Sprint', 1, 4100, 0, 4100, 'Paid', 'Final milestone invoice');
+    insertInvoice.run('INV-1004', c4, 'Harborline Logistics', 'callum@harborlinelogistics.example', isoOffset(-5), isoOffset(10), 'USD', 'Shipment SLA Automation — Phase 1 Deposit', 1, 2700, 0, 2700, 'Pending', '50% upfront kickoff retainer');
+    insertInvoice.run('INV-1005', c3, 'Kaveri Consumer Brands', 'ananya@kaveribrands.example', isoOffset(-16), isoOffset(-2), 'INR', 'GST & Payroll Operations Retainer', 1, 210000, 37800, 247800, 'Paid', '18% GST applied; TDS settled');
+    insertInvoice.run('INV-1006', c3, 'Kaveri Consumer Brands', 'ananya@kaveribrands.example', isoOffset(-20), isoOffset(-5), 'INR', 'Vendor Compliance Audit Add-On', 1, 65000, 11700, 76700, 'Overdue', 'Follow-up reminder sent to AP team');
+
+    const insertPayment = db.prepare(
+      'INSERT INTO payments (transaction_id, client_id, client, invoice_number, date, amount, currency, method, status, reference, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertPayment.run('TXN-1001', c1, 'Northstar Retail Group', 'INV-1001', isoOffset(-10), 3600, 'USD', 'Stripe', 'Completed', 'ch_fhs_1001', 'Automated retainer capture');
+    insertPayment.run('TXN-1002', c2, 'Meridian FinTech Ltd', 'INV-1002', isoOffset(-7), 2800, 'USD', 'Bank Transfer', 'Completed', 'wire_fhs_1002', 'SWIFT transfer verified');
+    insertPayment.run('TXN-1003', c5, 'Solstice Design Studio', 'INV-1003', isoOffset(-18), 4100, 'USD', 'Stripe', 'Completed', 'ch_fhs_1003', 'Sprint closeout settlement');
+    insertPayment.run('TXN-1004', c3, 'Kaveri Consumer Brands', 'INV-1005', isoOffset(-9), 247800, 'INR', 'Bank Transfer', 'Completed', 'neft_fhs_1004', 'NEFT receipt confirmed');
+    insertPayment.run('TXN-1005', c4, 'Harborline Logistics', 'INV-1004', isoOffset(-2), 2700, 'USD', 'Bank Transfer', 'Pending', 'wire_fhs_1005', 'Awaiting intermediary bank clearing');
+
+    const insertExpense = db.prepare(
       'INSERT INTO expenses (title, category, amount, currency, date, method, notes) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run('Cloud Collaboration Licenses', 'Software', 420, 'USD', isoOffset(-6), 'Corporate Card', 'Monthly team seats');
+    );
+    insertExpense.run('Cloud Collaboration Licenses', 'Software', 420, 'USD', isoOffset(-6), 'Corporate Card', 'Google Workspace, Slack, and password manager seats');
+    insertExpense.run('AWS & Managed Database Hosting', 'Infrastructure', 310, 'USD', isoOffset(-9), 'Corporate Card', 'Production compute, backups, and CDN');
+    insertExpense.run('LinkedIn Lead Gen Campaign', 'Marketing', 680, 'USD', isoOffset(-12), 'Corporate Card', 'Targeted B2B operations decision-maker ads');
+    insertExpense.run('Client NDA & Contract Review', 'Legal', 450, 'USD', isoOffset(-15), 'Bank Transfer', 'External counsel review of UK MSA template');
+    insertExpense.run('Mumbai Office Lease & Utilities', 'Office', 38000, 'INR', isoOffset(-8), 'Bank Transfer', 'Monthly co-working suite and fiber internet');
+    insertExpense.run('Team Security & Excel Training', 'Training', 14500, 'INR', isoOffset(-13), 'UPI', 'Workshop seats for operations analysts');
+    insertExpense.run('Client Visit Domestic Flights', 'Travel', 11200, 'INR', isoOffset(-4), 'Corporate Card', 'Round-trip Bengaluru compliance review');
 
-    db.prepare(
+    const insertPayroll = db.prepare(
+      'INSERT INTO payrolls (employee_id, employee_name, month, salary_type, basic_salary, bonus, deductions, net_salary, currency, payment_date, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertPayroll.run(e1, 'Aarav Mehta', prevMonth, 'Monthly', 58000, 4000, 2200, 59800, 'INR', isoOffset(-11), 'Paid', 'Includes quarterly SLA bonus');
+    insertPayroll.run(e2, 'Priya Nair', prevMonth, 'Monthly', 64000, 5000, 2800, 66200, 'INR', isoOffset(-11), 'Paid', 'Zero-error close incentive');
+    insertPayroll.run(e3, 'Rohan Kulkarni', prevMonth, 'Monthly', 78000, 0, 3500, 74500, 'INR', isoOffset(-11), 'Paid', 'Standard monthly cycle');
+    insertPayroll.run(e4, 'Maya Lin', prevMonth, 'Monthly', 3200, 250, 150, 3300, 'USD', isoOffset(-10), 'Paid', 'Wire settled on schedule');
+    insertPayroll.run(e5, 'Liam Brooks', currentMonth, 'Hourly', 1680, 0, 0, 1680, 'USD', null, 'Processing', '60 logged contract hours at $28/hr');
+    insertPayroll.run(e1, 'Aarav Mehta', currentMonth, 'Monthly', 58000, 0, 2200, 55800, 'INR', null, 'Pending', 'Scheduled for end-of-month disbursement');
+
+    const insertSlip = db.prepare(
+      'INSERT INTO salary_slips (employee_id, employee_code, employee_name, designation, department, month, working_days, paid_days, basic_salary, hra, allowances, bonus, deductions, tax, gross_salary, total_deductions, net_salary, payment_date, currency, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertSlip.run(e1, 'FHS-EMP-001', 'Aarav Mehta', 'Senior Operations Specialist', 'Client Operations', prevMonth, 30, 30, 36000, 14000, 8000, 4000, 1200, 1000, 62000, 2200, 59800, isoOffset(-11), 'INR', 'Disbursed via NEFT');
+    insertSlip.run(e2, 'FHS-EMP-002', 'Priya Nair', 'Financial Operations Specialist', 'Finance', prevMonth, 30, 30, 40000, 16000, 8000, 5000, 1300, 1500, 69000, 2800, 66200, isoOffset(-11), 'INR', 'Disbursed via NEFT');
+    insertSlip.run(e3, 'FHS-EMP-003', 'Rohan Kulkarni', 'Workflow Automation Engineer', 'Engineering', prevMonth, 30, 30, 48000, 20000, 10000, 0, 1500, 2000, 78000, 3500, 74500, isoOffset(-11), 'INR', 'Disbursed via NEFT');
+    insertSlip.run(e4, 'FHS-EMP-004', 'Maya Lin', 'Account Delivery Manager', 'Client Operations', prevMonth, 30, 30, 2600, 0, 600, 250, 0, 150, 3450, 150, 3300, isoOffset(-10), 'USD', 'International wire settled');
+
+    const insertDocument = db.prepare(
+      'INSERT INTO documents (client_id, employee_id, name, category, client, project, file_name, file_type, file_size, size_bytes, upload_date, storage_path, data_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertDocument.run(c1, e1, 'Northstar Master Services Agreement 2026', 'Contract', 'Northstar Retail Group', 'Executive Inbox & Calendar Management', 'northstar-msa-2026.pdf', 'PDF', '482 KB', 493568, isoOffset(-24), null, null);
+    insertDocument.run(c2, e2, 'Monthly Close & Reconciliation SOP', 'SOP', 'Meridian FinTech Ltd', 'Monthly AP/AR Reconciliation Suite', 'meridian-close-sop-v3.pdf', 'PDF', '315 KB', 322560, isoOffset(-14), null, null);
+    insertDocument.run(c3, e2, 'Kaveri GSTR-3B Compliance Summary', 'Report', 'Kaveri Consumer Brands', 'India GST & Payroll Compliance Revamp', 'kaveri-gstr3b-summary.xlsx', 'Spreadsheet', '128 KB', 131072, isoOffset(-6), null, null);
+    insertDocument.run(c4, e3, 'Carrier Webhook Integration Spec', 'Proposal', 'Harborline Logistics', 'Shipment SLA Tracking & CRM Sync', 'harborline-webhook-spec.pdf', 'PDF', '640 KB', 655360, isoOffset(-3), null, null);
+    insertDocument.run(null, null, 'FHS Employee Handbook & Security Policy', 'Policy', 'FHS Internal', 'Operations', 'fhs-employee-handbook-2026.pdf', 'PDF', '1.2 MB', 1258291, isoOffset(-45), null, null);
+
+    const insertGoal = db.prepare(
       'INSERT INTO goals_kpis (title, category, owner, period, target, achieved, unit, status, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      'Monthly Recurring Retainer Revenue',
-      'Revenue',
-      'Operations Leadership',
-      'Monthly',
-      25000,
-      18400,
-      'USD',
-      'In Progress',
-      isoOffset(15)
     );
+    insertGoal.run('Monthly Recurring Retainer Revenue', 'Revenue', 'Operations Leadership', 'Monthly', 18000, 13200, 'USD', 'In Progress', isoOffset(15));
+    insertGoal.run('India Domestic Retainer Billing', 'Revenue', 'Priya Nair', 'Monthly', 350000, 247800, 'INR', 'In Progress', isoOffset(15));
+    insertGoal.run('On-Time Task Delivery Rate', 'Operations', 'Maya Lin', 'Quarterly', 95, 91, '%', 'In Progress', isoOffset(38));
+    insertGoal.run('Average Client Ticket First Response', 'Client Success', 'Aarav Mehta', 'Monthly', 100, 100, '%', 'Completed', isoOffset(-1));
+    insertGoal.run('Automated Client Reporting Rollout', 'Delivery', 'Rohan Kulkarni', 'Yearly', 12, 4, 'Accounts', 'In Progress', isoOffset(90));
 
-    db.prepare(
+    const insertTicket = db.prepare(
       'INSERT INTO support_tickets (client_id, client, subject, category, priority, status, description) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(
-      c1,
-      'Northstar Retail Group',
-      'Calendar timezone sync for London board trip',
-      'Operations Support',
-      'High',
-      'Open',
-      'Please adjust executive travel holds for GMT next week.'
     );
+    const t1 = insertTicket.run(c1, 'Northstar Retail Group', 'Calendar timezone sync for London board trip', 'Operations Support', 'High', 'Open', 'Please adjust executive travel holds for GMT next week and share the revised itinerary.').lastInsertRowid;
+    const t2 = insertTicket.run(c2, 'Meridian FinTech Ltd', 'Discrepancy on contractor wire fee line', 'Billing', 'Medium', 'In Progress', 'Bank statement shows a $25 intermediary charge on batch #408 that needs coding.').lastInsertRowid;
+    const t3 = insertTicket.run(c4, 'Harborline Logistics', 'Rotate staging webhook signing secret', 'Technical', 'Urgent', 'Resolved', 'We refreshed our sandbox API key; please rotate the signing secret on the FHS listener.').lastInsertRowid;
+    insertTicket.run(c5, 'Solstice Design Studio', 'Add second analyst to weekly campaign digest', 'General Support', 'Low', 'Closed', 'Please CC moritz@solsticedesign.example on all Friday attribution summaries.');
 
-    db.prepare(
-      'INSERT INTO notifications (title, message, type, read) VALUES (?, ?, ?, ?)'
-    ).run(
-      'VirtualEases Workspace Initialized',
-      'Database migrations and role-based access controls are active.',
-      'System',
-      0
+    const insertReply = db.prepare(
+      'INSERT INTO ticket_replies (ticket_id, author, message) VALUES (?, ?, ?)'
     );
+    insertReply.run(t1, 'Aarav Mehta', 'Received—auditing all flight holds now and converting calendar blocks to GMT with travel buffers.');
+    insertReply.run(t2, 'Priya Nair', 'Located the $25 intermediary SWIFT fee on the receipt. Updating the journal entry under Bank Charges.');
+    insertReply.run(t2, 'Daniel Mercer', 'Thanks Priya, please confirm once the updated trial balance is exported.');
+    insertReply.run(t3, 'Rohan Kulkarni', 'New staging signing secret has been applied and verified with three test carrier webhook events.');
+    insertReply.run(t3, 'Callum Reid', 'Confirmed green on our side. Marking this resolved!');
+
+    const insertComm = db.prepare(
+      'INSERT INTO communications (to_email, subject, message, folder, read) VALUES (?, ?, ?, ?, ?)'
+    );
+    insertComm.run('olivia@northstarretail.example', 'Weekly Executive Briefing — Ready for Review', 'Hi Olivia, your updated briefing deck and London travel matrix are ready ahead of tomorrow’s sync.', 'Sent', 1);
+    insertComm.run('daniel@meridianfintech.example', 'Re: Stripe Payout Batch #408 Reconciliation', 'Hi Daniel, we have matched all payouts and isolated the $25 wire fee for your sign-off.', 'Inbox', 0);
+    insertComm.run('ananya@kaveribrands.example', 'Reminder: Invoice INV-1006 (Vendor Compliance Audit)', 'Hi Ananya, sharing a gentle reminder regarding INV-1006. Please let us know the expected NEFT date.', 'Sent', 1);
+    insertComm.run('hannah@cobalthealth.example', 'FHS Retainer Proposal & Onboarding Timeline', 'Hi Hannah, following up with our proposed 14-day onboarding schedule and dedicated assistant scope.', 'Drafts', 1);
+    insertComm.run('callum@harborlinelogistics.example', 'Staging Webhook Tests Passing', 'Hi Callum, all sandbox delivery status callbacks passed with sub-second response times.', 'Inbox', 0);
+
+    const insertNotif = db.prepare(
+      'INSERT INTO notifications (title, message, type, read) VALUES (?, ?, ?, ?)'
+    );
+    insertNotif.run('FHS Workspace Initialized', 'Sample FHS records across clients, projects, HR, finance, and support are loaded.', 'System', 0);
+    insertNotif.run('Payment Received — INV-1005', 'Kaveri Consumer Brands settled ₹2,47,800 via NEFT (TXN-1004).', 'Payment', 0);
+    insertNotif.run('Invoice Overdue — INV-1006', 'Kaveri Consumer Brands invoice for ₹76,700 is past due by 5 days.', 'Payment', 0);
+    insertNotif.run('High-Priority Ticket Opened', 'Northstar Retail Group requested GMT timezone adjustments for London board trip.', 'Client', 0);
+    insertNotif.run('Leave Request Awaiting Approval', 'Aarav Mehta requested 3 days of Annual Leave starting next week.', 'Employee', 1);
+  }
+
+  const templateCount = (db.prepare('SELECT COUNT(*) as c FROM project_templates').get() as { c: number }).c;
+  if (templateCount === 0) {
+    const insertTemplate = db.prepare(
+      'INSERT INTO project_templates (name, category, description, default_budget, estimated_days, milestones, tasks, is_system) VALUES (?, ?, ?, ?, ?, ?, ?, 1)'
+    );
+    const builtInTemplates = [
+      {
+        name: 'Client Onboarding & Setup',
+        category: 'Operations',
+        description: 'Standard 14-day onboarding workflow covering kickoff discovery, secure credential handoff, SOP setup, and go-live sign-off.',
+        default_budget: 1500,
+        estimated_days: 14,
+        milestones: [
+          { title: 'Kickoff & Access Complete', day_offset: 3, description: 'Discovery call wrapped and shared credentials verified.' },
+          { title: 'Workspace & SOPs Ready', day_offset: 8, description: 'Communication channels, trackers, and core playbooks configured.' },
+          { title: 'First-Week Review & Sign-Off', day_offset: 14, description: 'Client approval of recurring cadence and SLA metrics.' },
+        ],
+        tasks: [
+          { title: 'Send welcome packet and onboarding questionnaire', priority: 'High', day_offset: 1, milestone_title: 'Kickoff & Access Complete', description: 'Collect stakeholders, tools, and timezone preferences.' },
+          { title: 'Host kickoff alignment call', priority: 'High', day_offset: 2, milestone_title: 'Kickoff & Access Complete', description: 'Review deliverables, escalation paths, and meeting cadence.' },
+          { title: 'Verify password manager and tool access', priority: 'Urgent', day_offset: 3, milestone_title: 'Kickoff & Access Complete', description: 'Confirm least-privilege access across all required accounts.' },
+          { title: 'Configure shared project board and drive folders', priority: 'Medium', day_offset: 5, milestone_title: 'Workspace & SOPs Ready', description: 'Standardize naming conventions and reporting templates.' },
+          { title: 'Draft initial Standard Operating Procedures (SOPs)', priority: 'High', day_offset: 8, milestone_title: 'Workspace & SOPs Ready', description: 'Document repeatable workflows with screen captures.' },
+          { title: 'Run Day-14 check-in and finalize SLA sign-off', priority: 'Medium', day_offset: 14, milestone_title: 'First-Week Review & Sign-Off', description: 'Capture feedback and transition to steady-state retainer.' },
+        ],
+      },
+      {
+        name: 'Executive Virtual Assistance Launch',
+        category: 'Executive',
+        description: '30-day ramp-up for dedicated executive support including inbox zero triage, calendar architecture, travel playbook, and weekly briefings.',
+        default_budget: 3600,
+        estimated_days: 30,
+        milestones: [
+          { title: 'Inbox & Calendar Audit', day_offset: 5, description: 'Rules, labels, focus blocks, and scheduling preferences finalized.' },
+          { title: 'Live Triage & Travel Playbook', day_offset: 15, description: 'Assistant actively managing daily requests and bookings.' },
+          { title: '30-Day Executive Calibration', day_offset: 30, description: 'Full autonomous briefing cadence signed off.' },
+        ],
+        tasks: [
+          { title: 'Audit inbox categories and create filter rules', priority: 'High', day_offset: 2, milestone_title: 'Inbox & Calendar Audit', description: 'Separate urgent stakeholder threads, billing, and newsletters.' },
+          { title: 'Build ideal week calendar with timezone buffers', priority: 'High', day_offset: 4, milestone_title: 'Inbox & Calendar Audit', description: 'Protect deep-work blocks and standardize meeting lengths.' },
+          { title: 'Draft response templates for frequent inquiries', priority: 'Medium', day_offset: 9, milestone_title: 'Live Triage & Travel Playbook', description: 'Prepare approved tone-of-voice replies for intros and declines.' },
+          { title: 'Compile executive travel and vendor preference sheet', priority: 'Low', day_offset: 14, milestone_title: 'Live Triage & Travel Playbook', description: 'Record airlines, seating, loyalty IDs, and dietary notes.' },
+          { title: 'Deliver first weekly executive briefing deck', priority: 'High', day_offset: 21, milestone_title: '30-Day Executive Calibration', description: 'Summarize priorities, pending approvals, and upcoming meetings.' },
+          { title: 'Conduct 30-day optimization retrospective', priority: 'Medium', day_offset: 30, milestone_title: '30-Day Executive Calibration', description: 'Refine delegation boundaries based on first-month time saved.' },
+        ],
+      },
+      {
+        name: 'Monthly Bookkeeping & Reconciliation',
+        category: 'Finance',
+        description: 'Structured 21-day bookkeeping close covering chart of accounts review, bank feed reconciliation, AP/AR ledger cleanup, and P&L reporting.',
+        default_budget: 2400,
+        estimated_days: 21,
+        milestones: [
+          { title: 'Feeds & Source Docs Collected', day_offset: 5, description: 'Bank statements, receipts, and invoice exports gathered.' },
+          { title: 'Accounts Reconciled', day_offset: 14, description: 'All bank, card, and AP/AR variances investigated and cleared.' },
+          { title: 'Close Package Delivered', day_offset: 21, description: 'Reviewed P&L statement and cashflow summary shared.' },
+        ],
+        tasks: [
+          { title: 'Review chart of accounts and tax codes', priority: 'High', day_offset: 3, milestone_title: 'Feeds & Source Docs Collected', description: 'Ensure consistent expense categorization across currencies.' },
+          { title: 'Verify bank and corporate card feed syncs', priority: 'High', day_offset: 5, milestone_title: 'Feeds & Source Docs Collected', description: 'Confirm zero duplicate or missing statement dates.' },
+          { title: 'Categorize expenses and attach vendor receipts', priority: 'Medium', day_offset: 10, milestone_title: 'Accounts Reconciled', description: 'Flag unapproved or missing-receipt transactions for review.' },
+          { title: 'Reconcile accounts receivable and overdue invoices', priority: 'High', day_offset: 13, milestone_title: 'Accounts Reconciled', description: 'Match incoming payments against open invoice numbers.' },
+          { title: 'Prepare payroll journal entries', priority: 'Medium', day_offset: 17, milestone_title: 'Close Package Delivered', description: 'Record gross wages, bonuses, deductions, and net payouts.' },
+          { title: 'Generate and send monthly P&L PDF package', priority: 'High', day_offset: 21, milestone_title: 'Close Package Delivered', description: 'Include variance highlights and net margin commentary.' },
+        ],
+      },
+      {
+        name: 'Social Media & Content Retainer',
+        category: 'Marketing',
+        description: 'End-to-end 30-day content cycle from brand voice alignment and editorial calendar planning through asset batching and analytics.',
+        default_budget: 2800,
+        estimated_days: 30,
+        milestones: [
+          { title: 'Editorial Strategy Approved', day_offset: 7, description: 'Content pillars and monthly posting calendar signed off.' },
+          { title: 'Creative Assets Batched', day_offset: 16, description: 'Copy, visuals, and short-form assets approved and scheduled.' },
+          { title: 'Performance Report Delivered', day_offset: 30, description: 'Channel reach, engagement, and next-month recommendations.' },
+        ],
+        tasks: [
+          { title: 'Audit existing channels and define content pillars', priority: 'Medium', day_offset: 3, milestone_title: 'Editorial Strategy Approved', description: 'Benchmark competitor cadence and top-performing topics.' },
+          { title: 'Draft 30-day editorial calendar for review', priority: 'High', day_offset: 7, milestone_title: 'Editorial Strategy Approved', description: 'Map hooks, formats, CTAs, and target publish dates.' },
+          { title: 'Write post copy and design visual batch', priority: 'High', day_offset: 13, milestone_title: 'Creative Assets Batched', description: 'Produce templates aligned with brand typography and palette.' },
+          { title: 'Schedule approved queue in publishing tool', priority: 'Medium', day_offset: 16, milestone_title: 'Creative Assets Batched', description: 'Verify links, UTM parameters, and alt text accessibility.' },
+          { title: 'Run daily community engagement & inbox triage', priority: 'Low', day_offset: 24, milestone_title: 'Performance Report Delivered', description: 'Respond to comments and log qualified inquiries in Leads.' },
+          { title: 'Compile monthly analytics & insights deck', priority: 'High', day_offset: 30, milestone_title: 'Performance Report Delivered', description: 'Highlight top posts, follower growth, and test backlog.' },
+        ],
+      },
+      {
+        name: 'Web Application Delivery Sprint',
+        category: 'Engineering',
+        description: '45-day full-stack delivery blueprint covering discovery specs, database migrations, core implementation, QA audit, and launch handoff.',
+        default_budget: 8500,
+        estimated_days: 45,
+        milestones: [
+          { title: 'Architecture & Specs Locked', day_offset: 10, description: 'Wireframes, API contracts, and migration schema approved.' },
+          { title: 'Feature-Complete Staging Build', day_offset: 32, description: 'All core backend routes and frontend views deployed to staging.' },
+          { title: 'QA, Security & Production Launch', day_offset: 45, description: 'Regression checks passed and production handover completed.' },
+        ],
+        tasks: [
+          { title: 'Document user stories and acceptance criteria', priority: 'High', day_offset: 4, milestone_title: 'Architecture & Specs Locked', description: 'Prioritize MVP deliverables and edge cases with client.' },
+          { title: 'Design database migrations and API contract', priority: 'Urgent', day_offset: 8, milestone_title: 'Architecture & Specs Locked', description: 'Define tables, indexes, validation rules, and RBAC scopes.' },
+          { title: 'Implement authentication and core API endpoints', priority: 'High', day_offset: 18, milestone_title: 'Feature-Complete Staging Build', description: 'Build parameterized CRUD controllers and role guards.' },
+          { title: 'Build responsive frontend views and states', priority: 'High', day_offset: 28, milestone_title: 'Feature-Complete Staging Build', description: 'Cover loading, empty, error, and validated form flows.' },
+          { title: 'Execute QA regression and security checklist', priority: 'Urgent', day_offset: 39, milestone_title: 'QA, Security & Production Launch', description: 'Verify access controls, input checks, and mobile layouts.' },
+          { title: 'Deploy to production and deliver runbook', priority: 'High', day_offset: 45, milestone_title: 'QA, Security & Production Launch', description: 'Verify health checks, backups, and team documentation.' },
+        ],
+      },
+    ];
+    for (const tpl of builtInTemplates) {
+      insertTemplate.run(
+        tpl.name,
+        tpl.category,
+        tpl.description,
+        tpl.default_budget,
+        tpl.estimated_days,
+        JSON.stringify(tpl.milestones),
+        JSON.stringify(tpl.tasks)
+      );
+    }
   }
 }
 
@@ -727,12 +1083,45 @@ function hashPassword(password: string): string {
 }
 
 function verifyPassword(password: string, storedHash: string): boolean {
-  const [salt, keyHex] = storedHash.split(':');
-  if (!salt || !keyHex) return false;
-  const keyBuffer = Buffer.from(keyHex, 'hex');
-  const derivedBuffer = crypto.scryptSync(password, salt, 64);
-  if (keyBuffer.length !== derivedBuffer.length) return false;
-  return crypto.timingSafeEqual(keyBuffer, derivedBuffer);
+  try {
+    const [salt, keyHex] = String(storedHash || '').split(':');
+    if (!salt || !keyHex) return false;
+    const keyBuffer = Buffer.from(keyHex, 'hex');
+    const derivedBuffer = crypto.scryptSync(password, salt, 64);
+    if (keyBuffer.length !== derivedBuffer.length) return false;
+    return crypto.timingSafeEqual(keyBuffer, derivedBuffer);
+  } catch {
+    return false;
+  }
+}
+
+function getConfiguredAdminPasscode(): string {
+  return String(process.env.ADMIN_PASSCODE || '').trim();
+}
+
+function safeSecretEqual(provided: string, expected: string): boolean {
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function ensureSystemRole(slug: 'super-admin' | 'employee'): { id: number } {
+  const existing = db.prepare('SELECT id FROM roles WHERE slug = ?').get(slug) as { id: number } | undefined;
+  if (existing) return existing;
+  if (slug === 'super-admin') {
+    const r = db
+      .prepare('INSERT INTO roles (name, slug, description, permissions, is_system) VALUES (?, ?, ?, ?, 1)')
+      .run('Super Admin', 'super-admin', 'Complete access to all business operations, users, and security controls', JSON.stringify(ALL_MODULES));
+    return { id: Number(r.lastInsertRowid) };
+  }
+  const employeePerms = [
+    'Dashboard', 'Employee Portal', 'Tasks', 'Project Kanban',
+    'Time Tracking', 'Calendar', 'Documents', 'Notifications', 'Communication',
+  ];
+  const r = db
+    .prepare('INSERT INTO roles (name, slug, description, permissions, is_system) VALUES (?, ?, ?, ?, 1)')
+    .run('Employee', 'employee', 'Virtual assistant and delivery staff workspace', JSON.stringify(employeePerms));
+  return { id: Number(r.lastInsertRowid) };
 }
 
 function hashToken(plainToken: string): string {
@@ -846,13 +1235,14 @@ const READ_ALIAS_MODULES: Record<string, string[]> = {
   Clients: ['Client Portal', 'Projects', 'Tasks', 'Invoices', 'Payments', 'Time Tracking', 'Calendar', 'Documents', 'Support Tickets', 'Reports'],
   Projects: ['Client Portal', 'Tasks', 'Time Tracking', 'Project Kanban', 'Documents', 'Reports'],
   Tasks: ['Employee Portal', 'Client Portal', 'Project Kanban', 'Reports'],
-  Employees: ['Employee Portal', 'Attendance', 'Performance', 'Payroll', 'Salary Slip Generator', 'Time Tracking', 'Calendar', 'Clients', 'Reports'],
+  Employees: ['Employee Portal', 'Attendance', 'Performance', 'Payroll', 'Salary Slip Generator', 'Time Tracking', 'Calendar', 'Clients', 'Projects', 'Reports'],
   Attendance: ['Employee Portal', 'Performance', 'Reports'],
   Invoices: ['Client Portal', 'Payments', 'Revenue Analytics', 'Profit & Loss', 'Reports'],
   Payments: ['Client Portal', 'Revenue Analytics', 'Profit & Loss', 'Reports'],
   Expenses: ['Profit & Loss', 'Reports'],
   Payroll: ['Employee Portal', 'Profit & Loss', 'Salary Slip Generator', 'Reports'],
   Documents: ['Client Portal', 'Employee Portal'],
+  'Roles & Permissions': ['Users'],
 };
 
 function requireModule(moduleName: string) {
@@ -872,6 +1262,9 @@ function requireModule(moduleName: string) {
       return next();
     }
     if (moduleName === 'Attendance' && req.method === 'POST' && perms.includes('Employee Portal')) {
+      return next();
+    }
+    if (moduleName === 'Tasks' && req.method === 'POST' && perms.includes('Project Kanban')) {
       return next();
     }
     if (moduleName === 'Tasks' && req.method === 'PUT' && (perms.includes('Employee Portal') || perms.includes('Project Kanban'))) {
@@ -894,16 +1287,20 @@ app.use(express.json({ limit: '5mb' }));
 // Strict same-origin / configured APP_URL CORS (never wildcard with auth)
 app.use((req, res, next) => {
   const origin = req.headers.origin;
+  const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const sameHostOrigin = rawHost ? `${rawProto}://${rawHost}` : null;
   const allowedOrigins = new Set(
     [
-      process.env.APP_URL,
+      process.env.APP_URL?.replace(/\/+$/, ''),
+      sameHostOrigin,
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       'http://localhost:5173',
       'http://127.0.0.1:5173',
     ].filter(Boolean)
   );
-  if (origin && allowedOrigins.has(origin)) {
+  if (origin && allowedOrigins.has(origin.replace(/\/+$/, ''))) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
@@ -918,7 +1315,7 @@ app.use((req, res, next) => {
 const api = express.Router();
 
 api.get('/health', (_req, res) => {
-  res.json({ success: true, service: 'VirtualEases API' });
+  res.json({ success: true, service: 'FHS API' });
 });
 
 // ---- Auth Routes ----
@@ -930,7 +1327,12 @@ api.get('/auth/status', (_req, res) => {
        WHERE r.slug = 'super-admin' LIMIT 1`
     )
     .get();
-  res.json({ success: true, needs_setup: !adminExists });
+  const needsSetup = !adminExists;
+  res.json({
+    success: true,
+    needs_setup: needsSetup,
+    requires_passcode: needsSetup && Boolean(getConfiguredAdminPasscode()),
+  });
 });
 
 api.post('/auth/setup-admin', (req, res) => {
@@ -942,7 +1344,7 @@ api.post('/auth/setup-admin', (req, res) => {
     )
     .get();
   if (adminExists) {
-    return res.status(409).json({ success: false, message: 'Initial administrator already exists.' });
+    return res.status(409).json({ success: false, message: 'Initial administrator already exists. Please sign in.' });
   }
 
   const name = String(req.body?.name || '').trim();
@@ -962,11 +1364,32 @@ api.post('/auth/setup-admin', (req, res) => {
   if (password !== passwordConfirmation) {
     return res.status(422).json({ success: false, message: 'Passwords do not match.' });
   }
-  if (process.env.ADMIN_PASSCODE && req.body?.admin_passcode !== process.env.ADMIN_PASSCODE) {
-    return res.status(403).json({ success: false, message: 'Invalid setup passcode.' });
+  const configuredPasscode = getConfiguredAdminPasscode();
+  if (configuredPasscode) {
+    const providedPasscode = String(req.body?.admin_passcode || '').trim();
+    if (!providedPasscode) {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin setup passcode is required (configured via ADMIN_PASSCODE in Secrets).',
+      });
+    }
+    if (!safeSecretEqual(providedPasscode, configuredPasscode)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Invalid admin setup passcode. Check the ADMIN_PASSCODE value in Settings -> Secrets.',
+      });
+    }
   }
 
-  const role = db.prepare("SELECT id FROM roles WHERE slug = 'super-admin'").get() as { id: number };
+  const existingEmail = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+  if (existingEmail) {
+    return res.status(422).json({
+      success: false,
+      message: 'An account with this email already exists. Use a different email for Super Admin.',
+    });
+  }
+
+  const role = ensureSystemRole('super-admin');
   const result = db
     .prepare(
       "INSERT INTO users (name, email, password, role_id, job_title, department, status, last_login_at) VALUES (?, ?, ?, ?, ?, ?, 'Active', datetime('now'))"
@@ -1003,7 +1426,7 @@ api.post('/auth/register', (req, res) => {
     return res.status(422).json({ success: false, message: 'An account with this email already exists.' });
   }
 
-  const role = db.prepare("SELECT id FROM roles WHERE slug = 'employee'").get() as { id: number };
+  const role = ensureSystemRole('employee');
   const result = db
     .prepare(
       "INSERT INTO users (name, email, password, role_id, phone, job_title, status, last_login_at) VALUES (?, ?, ?, ?, ?, ?, 'Active', datetime('now'))"
@@ -1018,6 +1441,10 @@ api.post('/auth/register', (req, res) => {
 api.post('/auth/login', (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
+
+  if (!email || !password) {
+    return res.status(422).json({ success: false, message: 'Please enter both your email address and password.' });
+  }
 
   const row = db.prepare('SELECT id, password, status FROM users WHERE email = ?').get(email) as
     | { id: number; password: string; status: string }
@@ -1538,7 +1965,16 @@ api.delete('/leads/:id', requireAuth, requireModule('Leads'), (req, res) => {
 
 // ---- Projects ----
 api.get('/projects', requireAuth, requireModule('Projects'), (_req, res) => {
-  res.json({ success: true, projects: db.prepare('SELECT * FROM projects ORDER BY id DESC').all() });
+  const projects = db
+    .prepare(
+      `SELECT p.*,
+        (SELECT COUNT(*) FROM project_milestones m WHERE m.project_id = p.id) AS milestones_count,
+        (SELECT COUNT(*) FROM project_milestones m WHERE m.project_id = p.id AND m.status = 'Completed') AS milestones_completed_count
+       FROM projects p
+       ORDER BY p.id DESC`
+    )
+    .all();
+  res.json({ success: true, projects });
 });
 
 api.post('/projects', requireAuth, requireModule('Projects'), (req, res) => {
@@ -1591,6 +2027,343 @@ api.put('/projects/:id', requireAuth, requireModule('Projects'), (req, res) => {
 api.delete('/projects/:id', requireAuth, requireModule('Projects'), (req, res) => {
   db.prepare('DELETE FROM projects WHERE id = ?').run(Number(req.params.id));
   res.json({ success: true, message: 'Project deleted.' });
+});
+
+// ---- Project Milestones ----
+const VALID_MILESTONE_STATUSES = new Set(['Pending', 'In Progress', 'Completed']);
+const VALID_TASK_PRIORITIES = new Set(['Low', 'Medium', 'High', 'Urgent']);
+const VALID_PROJECT_STATUSES = new Set(['Planning', 'In Progress', 'On Hold', 'Completed']);
+
+function addDaysIso(baseIso: string, offsetDays: number): string {
+  const safeOffset = Math.max(0, Math.min(730, Math.floor(Number(offsetDays) || 0)));
+  const parsed = new Date(`${baseIso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    const fallback = new Date();
+    fallback.setUTCDate(fallback.getUTCDate() + safeOffset);
+    return fallback.toISOString().slice(0, 10);
+  }
+  parsed.setUTCDate(parsed.getUTCDate() + safeOffset);
+  return parsed.toISOString().slice(0, 10);
+}
+
+function parseProjectTemplate(row: Record<string, unknown> | undefined) {
+  if (!row) return null;
+  let milestones: unknown[] = [];
+  let tasks: unknown[] = [];
+  try {
+    const parsedM = JSON.parse(String(row.milestones || '[]'));
+    if (Array.isArray(parsedM)) milestones = parsedM;
+  } catch {
+    milestones = [];
+  }
+  try {
+    const parsedT = JSON.parse(String(row.tasks || '[]'));
+    if (Array.isArray(parsedT)) tasks = parsedT;
+  } catch {
+    tasks = [];
+  }
+  return {
+    id: Number(row.id),
+    name: String(row.name),
+    category: String(row.category),
+    description: row.description ? String(row.description) : null,
+    default_budget: Number(row.default_budget || 0),
+    estimated_days: Number(row.estimated_days || 14),
+    milestones,
+    tasks,
+    is_system: Boolean(row.is_system),
+    created_at: row.created_at ? String(row.created_at) : undefined,
+  };
+}
+
+function sanitizeTemplatePayload(body: Record<string, unknown>) {
+  const name = String(body?.name || '').trim().slice(0, 180);
+  const category = String(body?.category || 'Operations').trim().slice(0, 80) || 'Operations';
+  const description = body?.description ? String(body.description).trim().slice(0, 1000) : null;
+  const default_budget = Math.max(0, Number(body?.default_budget || 0));
+  const estimated_days = Math.max(1, Math.min(730, Math.floor(Number(body?.estimated_days || 14))));
+
+  if (!name) return { error: 'Template name is required.' };
+  if (!Number.isFinite(default_budget) || !Number.isFinite(estimated_days)) {
+    return { error: 'Budget and estimated duration must be valid numbers.' };
+  }
+
+  const rawMilestones = Array.isArray(body?.milestones) ? body.milestones.slice(0, 30) : [];
+  const milestones = rawMilestones
+    .map((m) => {
+      const item = m as Record<string, unknown>;
+      const title = String(item?.title || '').trim().slice(0, 180);
+      if (!title) return null;
+      return {
+        title,
+        day_offset: Math.max(0, Math.min(730, Math.floor(Number(item?.day_offset || 0)))),
+        description: item?.description ? String(item.description).trim().slice(0, 500) : null,
+      };
+    })
+    .filter(Boolean);
+
+  const rawTasks = Array.isArray(body?.tasks) ? body.tasks.slice(0, 80) : [];
+  const tasks = rawTasks
+    .map((t) => {
+      const item = t as Record<string, unknown>;
+      const title = String(item?.title || '').trim().slice(0, 200);
+      if (!title) return null;
+      const priority = VALID_TASK_PRIORITIES.has(String(item?.priority)) ? String(item.priority) : 'Medium';
+      return {
+        title,
+        description: item?.description ? String(item.description).trim().slice(0, 500) : null,
+        priority,
+        day_offset: Math.max(0, Math.min(730, Math.floor(Number(item?.day_offset || 0)))),
+        milestone_title: item?.milestone_title ? String(item.milestone_title).trim().slice(0, 180) : null,
+      };
+    })
+    .filter(Boolean);
+
+  if (milestones.length === 0 && tasks.length === 0) {
+    return { error: 'Add at least one milestone or task to the template.' };
+  }
+
+  return { data: { name, category, description, default_budget, estimated_days, milestones, tasks } };
+}
+
+api.get('/projects/:id/milestones', requireAuth, requireModule('Projects'), (req, res) => {
+  const projectId = Number(req.params.id);
+  if (!db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId)) {
+    return res.status(404).json({ success: false, message: 'Project not found.' });
+  }
+  const milestones = db
+    .prepare('SELECT * FROM project_milestones WHERE project_id = ? ORDER BY sort_order ASC, id ASC')
+    .all(projectId);
+  res.json({ success: true, milestones });
+});
+
+api.post('/projects/:id/milestones', requireAuth, requireModule('Projects'), (req, res) => {
+  const projectId = Number(req.params.id);
+  if (!db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId)) {
+    return res.status(404).json({ success: false, message: 'Project not found.' });
+  }
+  const title = String(req.body?.title || '').trim().slice(0, 180);
+  if (!title) return res.status(422).json({ success: false, message: 'Milestone title is required.' });
+  const status = VALID_MILESTONE_STATUSES.has(String(req.body?.status)) ? String(req.body.status) : 'Pending';
+  const count = (db.prepare('SELECT COUNT(*) as c FROM project_milestones WHERE project_id = ?').get(projectId) as { c: number }).c;
+  const r = db
+    .prepare(
+      'INSERT INTO project_milestones (project_id, title, description, due_date, status, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
+    )
+    .run(
+      projectId,
+      title,
+      req.body?.description ? String(req.body.description).trim().slice(0, 500) : null,
+      req.body?.due_date ? String(req.body.due_date).slice(0, 10) : null,
+      status,
+      req.body?.sort_order !== undefined ? Math.max(0, Number(req.body.sort_order)) : count
+    );
+  res.status(201).json({
+    success: true,
+    milestone: db.prepare('SELECT * FROM project_milestones WHERE id = ?').get(r.lastInsertRowid),
+  });
+});
+
+api.put('/milestones/:id', requireAuth, requireModule('Projects'), (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM project_milestones WHERE id = ?').get(id) as
+    | Record<string, string | number | null>
+    | undefined;
+  if (!existing) return res.status(404).json({ success: false, message: 'Milestone not found.' });
+  const nextTitle = req.body?.title !== undefined ? String(req.body.title).trim().slice(0, 180) : String(existing.title);
+  if (!nextTitle) return res.status(422).json({ success: false, message: 'Milestone title cannot be empty.' });
+  const nextStatus =
+    req.body?.status !== undefined && VALID_MILESTONE_STATUSES.has(String(req.body.status))
+      ? String(req.body.status)
+      : String(existing.status);
+  db.prepare(
+    "UPDATE project_milestones SET title = ?, description = ?, due_date = ?, status = ?, sort_order = ?, updated_at = datetime('now') WHERE id = ?"
+  ).run(
+    nextTitle,
+    req.body?.description !== undefined
+      ? req.body.description
+        ? String(req.body.description).trim().slice(0, 500)
+        : null
+      : existing.description,
+    req.body?.due_date !== undefined
+      ? req.body.due_date
+        ? String(req.body.due_date).slice(0, 10)
+        : null
+      : existing.due_date,
+    nextStatus,
+    req.body?.sort_order !== undefined ? Math.max(0, Number(req.body.sort_order)) : Number(existing.sort_order || 0),
+    id
+  );
+  res.json({ success: true, milestone: db.prepare('SELECT * FROM project_milestones WHERE id = ?').get(id) });
+});
+
+api.delete('/milestones/:id', requireAuth, requireModule('Projects'), (req, res) => {
+  db.prepare('DELETE FROM project_milestones WHERE id = ?').run(Number(req.params.id));
+  res.json({ success: true, message: 'Milestone deleted.' });
+});
+
+// ---- Project Templates ----
+api.get('/project-templates', requireAuth, requireModule('Projects'), (_req, res) => {
+  const rows = db
+    .prepare('SELECT * FROM project_templates ORDER BY is_system DESC, name ASC')
+    .all() as Record<string, unknown>[];
+  res.json({ success: true, templates: rows.map((r) => parseProjectTemplate(r)) });
+});
+
+api.post('/project-templates', requireAuth, requireModule('Projects'), (req, res) => {
+  const parsed = sanitizeTemplatePayload(req.body || {});
+  if ('error' in parsed) {
+    return res.status(422).json({ success: false, message: parsed.error });
+  }
+  const { name, category, description, default_budget, estimated_days, milestones, tasks } = parsed.data;
+  const r = db
+    .prepare(
+      'INSERT INTO project_templates (name, category, description, default_budget, estimated_days, milestones, tasks, is_system) VALUES (?, ?, ?, ?, ?, ?, ?, 0)'
+    )
+    .run(name, category, description, default_budget, estimated_days, JSON.stringify(milestones), JSON.stringify(tasks));
+  const row = db.prepare('SELECT * FROM project_templates WHERE id = ?').get(r.lastInsertRowid) as Record<string, unknown>;
+  res.status(201).json({ success: true, template: parseProjectTemplate(row) });
+});
+
+api.put('/project-templates/:id', requireAuth, requireModule('Projects'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare('SELECT id FROM project_templates WHERE id = ?').get(id)) {
+    return res.status(404).json({ success: false, message: 'Template not found.' });
+  }
+  const parsed = sanitizeTemplatePayload(req.body || {});
+  if ('error' in parsed) {
+    return res.status(422).json({ success: false, message: parsed.error });
+  }
+  const { name, category, description, default_budget, estimated_days, milestones, tasks } = parsed.data;
+  db.prepare(
+    "UPDATE project_templates SET name = ?, category = ?, description = ?, default_budget = ?, estimated_days = ?, milestones = ?, tasks = ?, updated_at = datetime('now') WHERE id = ?"
+  ).run(name, category, description, default_budget, estimated_days, JSON.stringify(milestones), JSON.stringify(tasks), id);
+  const row = db.prepare('SELECT * FROM project_templates WHERE id = ?').get(id) as Record<string, unknown>;
+  res.json({ success: true, template: parseProjectTemplate(row) });
+});
+
+api.delete('/project-templates/:id', requireAuth, requireModule('Projects'), (req, res) => {
+  const id = Number(req.params.id);
+  const row = db.prepare('SELECT id, is_system FROM project_templates WHERE id = ?').get(id) as
+    | { id: number; is_system: number }
+    | undefined;
+  if (!row) return res.status(404).json({ success: false, message: 'Template not found.' });
+  if (row.is_system) {
+    return res.status(422).json({ success: false, message: 'Built-in project templates cannot be deleted.' });
+  }
+  db.prepare('DELETE FROM project_templates WHERE id = ?').run(id);
+  res.json({ success: true, message: 'Template deleted.' });
+});
+
+api.post('/project-templates/:id/instantiate', requireAuth, requireModule('Projects'), (req, res) => {
+  const id = Number(req.params.id);
+  const tplRow = db.prepare('SELECT * FROM project_templates WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+  const tpl = parseProjectTemplate(tplRow);
+  if (!tpl) return res.status(404).json({ success: false, message: 'Template not found.' });
+
+  const name = String(req.body?.name || '').trim().slice(0, 180);
+  const client = String(req.body?.client || '').trim().slice(0, 160);
+  const startDate = String(req.body?.start_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  if (!name || !client) {
+    return res.status(422).json({ success: false, message: 'Project name and client are required.' });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    return res.status(422).json({ success: false, message: 'Start date must be in YYYY-MM-DD format.' });
+  }
+
+  const clientId = req.body?.client_id ? Number(req.body.client_id) : null;
+  if (clientId !== null && !db.prepare('SELECT id FROM clients WHERE id = ?').get(clientId)) {
+    return res.status(422).json({ success: false, message: 'Selected client was not found.' });
+  }
+
+  const deadlineRaw = req.body?.deadline ? String(req.body.deadline).slice(0, 10) : '';
+  const deadline = /^\d{4}-\d{2}-\d{2}$/.test(deadlineRaw) ? deadlineRaw : addDaysIso(startDate, tpl.estimated_days);
+  const budget = req.body?.budget !== undefined ? Math.max(0, Number(req.body.budget)) : tpl.default_budget;
+  const status = VALID_PROJECT_STATUSES.has(String(req.body?.status)) ? String(req.body.status) : 'Planning';
+  const description =
+    req.body?.description !== undefined
+      ? req.body.description
+        ? String(req.body.description).trim().slice(0, 1000)
+        : null
+      : tpl.description;
+  const assignedTo = req.body?.assigned_to ? String(req.body.assigned_to).trim().slice(0, 120) : null;
+
+  const allMilestones = tpl.milestones as { title: string; day_offset: number; description?: string | null }[];
+  const allTasks = tpl.tasks as { title: string; priority: string; day_offset: number; description?: string | null; milestone_title?: string | null }[];
+
+  const selectedMilestones = Array.isArray(req.body?.milestone_indices)
+    ? allMilestones.filter((_, idx) => (req.body.milestone_indices as unknown[]).includes(idx))
+    : allMilestones;
+  const selectedTasks = Array.isArray(req.body?.task_indices)
+    ? allTasks.filter((_, idx) => (req.body.task_indices as unknown[]).includes(idx))
+    : allTasks;
+
+  try {
+    db.exec('BEGIN');
+    const projRes = db
+      .prepare(
+        'INSERT INTO projects (client_id, name, client, description, start_date, deadline, progress, status, budget) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+      )
+      .run(clientId, name, client, description, startDate, deadline, status, budget);
+    const projectId = Number(projRes.lastInsertRowid);
+
+    const insertMs = db.prepare(
+      'INSERT INTO project_milestones (project_id, title, description, due_date, status, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    const createdMilestones: unknown[] = [];
+    selectedMilestones.forEach((ms, idx) => {
+      const msRes = insertMs.run(
+        projectId,
+        String(ms.title).slice(0, 180),
+        ms.description ? String(ms.description).slice(0, 500) : null,
+        addDaysIso(startDate, ms.day_offset),
+        'Pending',
+        idx
+      );
+      createdMilestones.push(db.prepare('SELECT * FROM project_milestones WHERE id = ?').get(msRes.lastInsertRowid));
+    });
+
+    const insertTask = db.prepare(
+      'INSERT INTO tasks (project_id, client_id, title, description, client, assigned_to, priority, status, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    const createdTasks: unknown[] = [];
+    selectedTasks.forEach((t) => {
+      const priority = VALID_TASK_PRIORITIES.has(String(t.priority)) ? String(t.priority) : 'Medium';
+      const tRes = insertTask.run(
+        projectId,
+        clientId,
+        String(t.title).slice(0, 200),
+        t.description ? String(t.description).slice(0, 500) : null,
+        client,
+        assignedTo,
+        priority,
+        'To Do',
+        addDaysIso(startDate, t.day_offset)
+      );
+      createdTasks.push(db.prepare('SELECT * FROM tasks WHERE id = ?').get(tRes.lastInsertRowid));
+    });
+
+    db.exec('COMMIT');
+
+    const project = db
+      .prepare(
+        `SELECT p.*,
+          (SELECT COUNT(*) FROM project_milestones m WHERE m.project_id = p.id) AS milestones_count,
+          (SELECT COUNT(*) FROM project_milestones m WHERE m.project_id = p.id AND m.status = 'Completed') AS milestones_completed_count
+         FROM projects p WHERE p.id = ?`
+      )
+      .get(projectId);
+
+    res.status(201).json({
+      success: true,
+      project,
+      milestones: createdMilestones,
+      tasks: createdTasks,
+    });
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 });
 
 // ---- Tasks ----
@@ -1665,7 +2438,7 @@ api.post('/employees', requireAuth, requireModule('Employees'), (req, res) => {
     return res.status(422).json({ success: false, message: 'Employee email already exists.' });
   }
   const maxId = Number((db.prepare('SELECT COALESCE(MAX(id), 0) as m FROM employees').get() as { m: number }).m);
-  const code = `VE-EMP-${String(maxId + 1).padStart(3, '0')}`;
+  const code = `FHS-EMP-${String(maxId + 1).padStart(3, '0')}`;
 
   const r = db
     .prepare(
@@ -2577,8 +3350,23 @@ api.post('/settings/reset', requireAuth, requireModule('Settings'), (_req, res) 
 
 app.use('/api', api);
 
-// Global JSON error fallback for API routes
+// Clean JSON 404 for unmatched API endpoints
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ success: false, message: 'API endpoint not found.' });
+});
+
+// Global JSON error fallback for API routes (maps SQLite constraint failures to 422)
 app.use('/api', (err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  const msg = String(err?.message || '');
+  if (msg.includes('UNIQUE constraint failed')) {
+    return res.status(422).json({ success: false, message: 'A record with that unique value already exists.' });
+  }
+  if (msg.includes('FOREIGN KEY constraint failed')) {
+    return res.status(422).json({ success: false, message: 'Referenced record was not found or is still in use.' });
+  }
+  if (msg.includes('CHECK constraint failed')) {
+    return res.status(422).json({ success: false, message: 'One or more submitted values are outside the allowed options.' });
+  }
   console.error(err);
   res.status(500).json({ success: false, message: 'Internal server error.' });
 });
@@ -2612,7 +3400,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`VirtualEases server listening on http://0.0.0.0:${PORT}`);
+    console.log(`FHS server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

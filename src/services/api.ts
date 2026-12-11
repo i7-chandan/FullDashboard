@@ -17,6 +17,8 @@ import type {
   Payroll,
   PerformanceReview,
   Project,
+  ProjectMilestone,
+  ProjectTemplate,
   ReportSummary,
   Role,
   SalarySlip,
@@ -26,7 +28,24 @@ import type {
   User,
 } from '../types/erp';
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || '/api';
+function resolveApiBase(raw: string | undefined): string {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '/api';
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return trimmed;
+    }
+  } catch {
+    // Ignore invalid non-URL environment values (fall back to same-origin /api)
+  }
+  return '/api';
+}
+
+const API_BASE = resolveApiBase(import.meta.env.VITE_API_URL as string | undefined);
 
 // In-memory token store (never stored in localStorage/sessionStorage)
 let authToken: string | null = null;
@@ -51,15 +70,26 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
   };
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      ...headers,
-      ...(options.headers as Record<string, string> | undefined),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: {
+        ...headers,
+        ...(options.headers as Record<string, string> | undefined),
+      },
+    });
+  } catch {
+    throw new Error('Unable to reach the server. Please check your connection and try again.');
+  }
 
-  const data = await response.json().catch(() => ({}));
+  if (response.status === 204) {
+    return {} as T;
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  const isJson = contentType.toLowerCase().includes('application/json');
+  const data = isJson ? await response.json().catch(() => ({})) : {};
 
   if (response.status === 401 && authToken) {
     authToken = null;
@@ -71,15 +101,25 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       data?.errors && typeof data.errors === 'object'
         ? (Object.values(data.errors).flat()[0] as string | undefined)
         : undefined;
-    throw new Error(firstValidationError || data?.message || `Request failed (${response.status})`);
+    throw new Error(firstValidationError || data?.message || `Request failed (${response.status}).`);
+  }
+
+  if (!isJson) {
+    throw new Error('Unexpected response received from the server. Please refresh and try again.');
   }
 
   return data as T;
 }
 
 export const authApi = {
-  status: () => request<{ success: boolean; needs_setup: boolean }>('/auth/status'),
-  setupAdmin: (payload: { name: string; email: string; password: string; password_confirmation: string }) =>
+  status: () => request<{ success: boolean; needs_setup: boolean; requires_passcode?: boolean }>('/auth/status'),
+  setupAdmin: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+    admin_passcode?: string;
+  }) =>
     request<{ success: boolean; token: string; user: User }>('/auth/setup-admin', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -165,6 +205,63 @@ export const projectsApi = {
   update: (id: number, payload: Omit<Project, 'id'>) =>
     request<{ success: boolean; project: Project }>(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   remove: (id: number) => request<{ success: boolean }>(`/projects/${id}`, { method: 'DELETE' }),
+};
+
+export const milestonesApi = {
+  list: (projectId: number) =>
+    request<{ success: boolean; milestones: ProjectMilestone[] }>(`/projects/${projectId}/milestones`),
+  create: (
+    projectId: number,
+    payload: { title: string; description?: string | null; due_date?: string | null; status?: ProjectMilestone['status'] }
+  ) =>
+    request<{ success: boolean; milestone: ProjectMilestone }>(`/projects/${projectId}/milestones`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: Partial<Omit<ProjectMilestone, 'id' | 'project_id'>>) =>
+    request<{ success: boolean; milestone: ProjectMilestone }>(`/milestones/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) => request<{ success: boolean }>(`/milestones/${id}`, { method: 'DELETE' }),
+};
+
+export const projectTemplatesApi = {
+  list: () => request<{ success: boolean; templates: ProjectTemplate[] }>('/project-templates'),
+  create: (payload: Omit<ProjectTemplate, 'id' | 'is_system' | 'created_at'>) =>
+    request<{ success: boolean; template: ProjectTemplate }>('/project-templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: Omit<ProjectTemplate, 'id' | 'is_system' | 'created_at'>) =>
+    request<{ success: boolean; template: ProjectTemplate }>(`/project-templates/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) => request<{ success: boolean }>(`/project-templates/${id}`, { method: 'DELETE' }),
+  instantiate: (
+    id: number,
+    payload: {
+      name: string;
+      client_id: number | null;
+      client: string;
+      description?: string | null;
+      start_date: string;
+      deadline?: string | null;
+      budget: number;
+      status: Project['status'];
+      assigned_to?: string | null;
+      milestone_indices: number[];
+      task_indices: number[];
+    }
+  ) =>
+    request<{ success: boolean; project: Project; milestones: ProjectMilestone[]; tasks: TaskItem[] }>(
+      `/project-templates/${id}/instantiate`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
 };
 
 export const tasksApi = {
@@ -404,8 +501,9 @@ export function exportCsv(rows: (string | number | boolean | null | undefined)[]
     .map((row) =>
       row
         .map((cell) => {
-          const str = String(cell ?? '');
-          return `"${str.replaceAll('"', '""')}"`;
+          const raw = String(cell ?? '');
+          const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+          return `"${safe.replaceAll('"', '""')}"`;
         })
         .join(',')
     )

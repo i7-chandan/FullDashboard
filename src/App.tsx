@@ -10,6 +10,7 @@ import {
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './components/Toast';
 import { AuthView } from './components/AuthView';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { notificationsApi } from './services/api';
 
 import { Dashboard } from './pages/Dashboard';
@@ -161,7 +162,7 @@ const WorkspaceShell: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-slate-50 text-slate-900 print:block print:min-h-0 print:bg-white">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
@@ -176,11 +177,11 @@ const WorkspaceShell: React.FC = () => {
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">
-              VE
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-[11px] font-bold tracking-tight text-white">
+              FHS
             </div>
             <span className="truncate text-base font-bold tracking-tight text-slate-900">
-              {settings.businessName || 'VirtualEases'}
+              {settings.businessName || 'FHS'}
             </span>
           </div>
           <button
@@ -284,7 +285,7 @@ const WorkspaceShell: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{renderPage()}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 print:p-0">{renderPage()}</main>
       </div>
     </div>
   );
@@ -292,10 +293,12 @@ const WorkspaceShell: React.FC = () => {
 
 export default function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <WorkspaceShell />
-      </AuthProvider>
-    </ToastProvider>
+    <ErrorBoundary>
+      <ToastProvider>
+        <AuthProvider>
+          <WorkspaceShell />
+        </AuthProvider>
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }

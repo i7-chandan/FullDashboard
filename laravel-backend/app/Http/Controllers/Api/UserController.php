@@ -16,10 +16,11 @@ class UserController extends Controller
         $query = User::with('role')->orderByDesc('id');
 
         if ($search = $request->query('search')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'ilike', "%{$search}%")
-                    ->orWhere('email', 'ilike', "%{$search}%")
-                    ->orWhere('department', 'ilike', "%{$search}%");
+            $pattern = '%'.mb_strtolower((string) $search).'%';
+            $query->where(function ($q) use ($pattern) {
+                $q->whereRaw('LOWER(name) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(email) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(department) LIKE ?', [$pattern]);
             });
         }
 

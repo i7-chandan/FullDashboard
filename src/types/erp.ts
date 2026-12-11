@@ -63,6 +63,46 @@ export interface Project {
   progress: number;
   status: 'Planning' | 'In Progress' | 'On Hold' | 'Completed';
   budget: number;
+  milestones_count?: number;
+  milestones_completed_count?: number;
+  created_at?: string;
+}
+
+export interface ProjectMilestone {
+  id: number;
+  project_id: number;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  status: 'Pending' | 'In Progress' | 'Completed';
+  sort_order: number;
+  created_at?: string;
+}
+
+export interface ProjectTemplateMilestone {
+  title: string;
+  day_offset: number;
+  description?: string | null;
+}
+
+export interface ProjectTemplateTask {
+  title: string;
+  description?: string | null;
+  priority: 'Low' | 'Medium' | 'High' | 'Urgent';
+  day_offset: number;
+  milestone_title?: string | null;
+}
+
+export interface ProjectTemplate {
+  id: number;
+  name: string;
+  category: string;
+  description: string | null;
+  default_budget: number;
+  estimated_days: number;
+  milestones: ProjectTemplateMilestone[];
+  tasks: ProjectTemplateTask[];
+  is_system: boolean;
   created_at?: string;
 }
 
