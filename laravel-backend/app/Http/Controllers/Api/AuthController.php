@@ -15,7 +15,7 @@ class AuthController extends Controller
     public function status(): JsonResponse
     {
         $hasAdmin = User::whereHas('role', fn ($q) => $q->where('slug', 'super-admin'))->exists();
-        $requiresPasscode = ! $hasAdmin && trim((string) env('ADMIN_PASSCODE', '')) !== '';
+        $requiresPasscode = ! $hasAdmin && trim((string) config('fhs.admin_passcode', '')) !== '';
 
         return response()->json([
             'success' => true,
@@ -31,7 +31,7 @@ class AuthController extends Controller
             return response()->json(['success' => false, 'message' => 'Initial administrator already exists.'], 409);
         }
 
-        $configuredPasscode = trim((string) env('ADMIN_PASSCODE', ''));
+        $configuredPasscode = trim((string) config('fhs.admin_passcode', ''));
         if ($configuredPasscode !== '') {
             $provided = trim((string) $request->input('admin_passcode', ''));
             if ($provided === '' || ! hash_equals($configuredPasscode, $provided)) {

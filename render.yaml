@@ -1,0 +1,56 @@
+databases:
+  - name: fhs-db
+    databaseName: fhs
+    user: fhs_user
+    plan: free
+
+services:
+  - type: web
+    name: fhs-api
+    runtime: docker
+    rootDir: laravel-backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_NAME
+        value: FHS
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: ADMIN_PASSCODE
+        sync: false
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: CACHE_STORE
+        value: file
+      - key: SESSION_DRIVER
+        value: file
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_HOST
+        fromDatabase:
+          name: fhs-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: fhs-db
+          property: port
+      - key: DB_DATABASE
+        fromDatabase:
+          name: fhs-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: fhs-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: fhs-db
+          property: password
